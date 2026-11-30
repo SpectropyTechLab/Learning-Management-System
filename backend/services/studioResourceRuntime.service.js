@@ -245,7 +245,11 @@ export const loadRuntimeAsset = async ({ launchToken, requestedPath }) => {
   }
   return {
     buffer,
-    mimeType: file.mime_type || mime.lookup(file.path) || 'application/octet-stream',
+    // The immutable manifest can contain stale upload MIME metadata (notably
+    // simulation HTML saved as text/plain). The runtime path is authoritative:
+    // serving index.html as plain text makes an iframe display the source code,
+    // and `nosniff` correctly prevents the browser from repairing it.
+    mimeType: mime.lookup(file.path) || file.mime_type || 'application/octet-stream',
     etag: createHash('sha256').update(buffer).digest('hex'),
     isEntryPoint: assetPath.toLowerCase() === runtimeEntryPoint.toLowerCase(),
     scormRuntime,

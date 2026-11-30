@@ -493,11 +493,10 @@ export const searchGapBridgeTargets = async ({ query = {}, user, db = { query: d
      ) sr ON TRUE
      WHERE se.id <> $1
        AND se.client_id IS NOT DISTINCT FROM $2
-       AND ch.id = $3
-       AND ($4::int IS NULL OR t.id = $4)
-       AND ($5::int IS NULL OR st.id = $5)
+       AND ($3::int IS NULL OR t.id = $3)
+       AND ($4::int IS NULL OR st.id = $4)
      ORDER BY se.title, se.id`,
-    [sourceSessionId, source.client_id, source.chapter_id, topicId, subtopicId],
+    [sourceSessionId, source.client_id, topicId, subtopicId],
   );
   const targets = [];
   for (const release of releases.rows) {

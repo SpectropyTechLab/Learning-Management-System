@@ -617,7 +617,7 @@ export default function StudioGapBridgePane({
                           : 'Create a child Screen'}
                     </h2>
                     <p className="text-xs text-slate-500">
-                      Browse the current chapter using the same discovery levels as Branching.
+                      Browse published Sessions using the same discovery filters as Branching.
                     </p>
                   </div>
                   <button onClick={resetDialog} className="rounded-lg border p-2">
