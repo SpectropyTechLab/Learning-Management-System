@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, Crosshair, Download, Eraser, FileText, GitBranch, Grid3X3, Highlighter, Image as ImageIcon, Loader2, Maximize2, Minimize2, MousePointer2, Music, Palette, PenLine, Presentation, RotateCcw, SlidersHorizontal, Trash2, Video, X } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Crosshair, Download, Eraser, FileText, GitBranch, Grid3X3, Highlighter, Image as ImageIcon, Loader2, Maximize2, Minimize2, MousePointer2, Music, Palette, PanelLeftClose, PanelLeftOpen, PenLine, Presentation, RotateCcw, SlidersHorizontal, Trash2, Video, X } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { getApiErrorDetails } from '@/lib/api';
@@ -610,6 +610,7 @@ export default function StudioSessionPlayerPage() {
   const [annotationWidth, setAnnotationWidth] = useState(6);
   const [fullscreenDrawOpen, setFullscreenDrawOpen] = useState(false);
   const [fullscreenSlidesOpen, setFullscreenSlidesOpen] = useState(false);
+  const [fullscreenControlsOpen, setFullscreenControlsOpen] = useState(true);
   const [laserPoint, setLaserPoint] = useState<{ x: number; y: number } | null>(null);
   const [annotationsByScreen, setAnnotationsByScreen] = useState<Record<number, AuthorDrawingStroke[]>>({});
   const [annotationHistoryByScreen, setAnnotationHistoryByScreen] = useState<Record<number, AuthorDrawingStroke[][]>>({});
@@ -715,6 +716,11 @@ export default function StudioSessionPlayerPage() {
   const discoveryIndex = discoveryScreens.findIndex((candidate) => candidate.screen_id === discoveryScreenId);
   const discoveryScreen = discoveryIndex >= 0 ? discoveryScreens[discoveryIndex] : null;
   const isTrackedBranchUser = user?.role === 'teacher';
+  const activeAnnotationTool: PresenterAnnotationTool = audienceMode
+    ? 'pointer'
+    : isTrackedBranchUser || fullScreen
+      ? annotationTool
+      : 'pointer';
   const teacherAnnotations = screenId ? (annotationsByScreen[screenId] ?? []) : [];
   screenIdRef.current = screenId;
   const nextScreen = currentIndex >= 0 ? screens[currentIndex + 1] ?? null : null;
@@ -846,6 +852,7 @@ export default function StudioSessionPlayerPage() {
     if (fullScreen === wasFullScreen) return;
     setFullscreenDrawOpen(false);
     setFullscreenSlidesOpen(false);
+    setFullscreenControlsOpen(true);
     setLaserPoint(null);
     setAnnotationTool('pointer');
   }, [fullScreen]);
@@ -1626,7 +1633,7 @@ export default function StudioSessionPlayerPage() {
               </div>
           </aside>
         )}
-        <main className={`relative grid min-h-0 flex-1 ${audienceMode ? 'grid-cols-1 gap-0 p-0' : fullScreen ? 'grid-cols-1 gap-0 px-0 pb-14 pt-0' : `gap-1 py-1 pl-0 pr-1 ${isTrackedBranchUser && !discoveryItem ? 'grid-cols-[3rem_minmax(0,1fr)]' : 'grid-cols-1 pl-1'}`}`}>
+        <main className={`relative grid min-h-0 flex-1 ${audienceMode ? 'grid-cols-1 gap-0 p-0' : fullScreen ? 'grid-cols-1 gap-0 p-0' : `gap-1 py-1 pl-0 pr-1 ${isTrackedBranchUser && !discoveryItem ? 'grid-cols-[3rem_minmax(0,1fr)]' : 'grid-cols-1 pl-1'}`}`}>
           {!fullScreen && !audienceMode && isTrackedBranchUser && !discoveryItem ? (
             <aside className="studio-player-controls flex min-h-0 min-w-0 flex-col items-center gap-2 overflow-x-hidden overflow-y-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Teacher drawing controls">
               <div className="flex w-full flex-col items-center gap-2">
@@ -1680,9 +1687,9 @@ export default function StudioSessionPlayerPage() {
               {previewMode ? preparedPreviewScreens.map((preparedScreen) => {
                 const active = preparedScreen.screen_id === screen.screen_id;
                 return <div key={`${release.id}:${preparedScreen.screen_id}:prepared`} className={`absolute inset-0 ${active ? 'visible' : 'invisible pointer-events-none'}`} aria-hidden={!active}>
-                  <PublishedCanvas releaseId={release.id} screen={preparedScreen} previewMode passivePreview={!active} immersiveViewport={active && (fullScreen || audienceMode)} teacherAnnotations={active ? teacherAnnotations : []} annotationTool={active ? audienceMode ? 'pointer' : isTrackedBranchUser ? annotationTool : 'pointer' : 'pointer'} annotationColor={annotationColor} annotationWidth={annotationWidth} onAnnotationsChange={active ? setTeacherAnnotations : () => undefined} onZoom={active ? openZoom : undefined} animationTimeline={active ? animationTimeline : undefined} animationStep={active ? animationStep : undefined} playbackCycle={active ? playbackCycle : undefined} animationNavigation={active ? animationNavigation : null} triggeredCueIds={active ? triggeredAnimationCueIds : new Set()} onTriggerElement={active ? triggerAnimationForElement : undefined} onMediaTime={active ? triggerAnimationAtMediaBookmark : undefined} />
+                  <PublishedCanvas releaseId={release.id} screen={preparedScreen} previewMode passivePreview={!active} immersiveViewport={active && (fullScreen || audienceMode)} teacherAnnotations={active ? teacherAnnotations : []} annotationTool={active ? activeAnnotationTool : 'pointer'} annotationColor={annotationColor} annotationWidth={annotationWidth} onAnnotationsChange={active ? setTeacherAnnotations : () => undefined} onZoom={active ? openZoom : undefined} animationTimeline={active ? animationTimeline : undefined} animationStep={active ? animationStep : undefined} playbackCycle={active ? playbackCycle : undefined} animationNavigation={active ? animationNavigation : null} triggeredCueIds={active ? triggeredAnimationCueIds : new Set()} onTriggerElement={active ? triggerAnimationForElement : undefined} onMediaTime={active ? triggerAnimationAtMediaBookmark : undefined} />
                 </div>;
-              }) : <PublishedCanvas key={`${release.id}:${screen.screen_id}:published:active`} releaseId={release.id} screen={screen} immersiveViewport={fullScreen || audienceMode} teacherAnnotations={teacherAnnotations} annotationTool={audienceMode ? 'pointer' : isTrackedBranchUser ? annotationTool : 'pointer'} annotationColor={annotationColor} annotationWidth={annotationWidth} onAnnotationsChange={setTeacherAnnotations} onZoom={openZoom} animationTimeline={animationTimeline} animationStep={animationStep} playbackCycle={playbackCycle} animationNavigation={animationNavigation} triggeredCueIds={triggeredAnimationCueIds} onTriggerElement={triggerAnimationForElement} onMediaTime={triggerAnimationAtMediaBookmark} />}
+              }) : <PublishedCanvas key={`${release.id}:${screen.screen_id}:published:active`} releaseId={release.id} screen={screen} immersiveViewport={fullScreen || audienceMode} teacherAnnotations={teacherAnnotations} annotationTool={activeAnnotationTool} annotationColor={annotationColor} annotationWidth={annotationWidth} onAnnotationsChange={setTeacherAnnotations} onZoom={openZoom} animationTimeline={animationTimeline} animationStep={animationStep} playbackCycle={playbackCycle} animationNavigation={animationNavigation} triggeredCueIds={triggeredAnimationCueIds} onTriggerElement={triggerAnimationForElement} onMediaTime={triggerAnimationAtMediaBookmark} />}
             </div>
           )}
           {!discoveryItem && !loading && release && !screen && <div className="grid h-full place-items-center text-slate-600">This release contains no Screens.</div>}
@@ -1735,6 +1742,7 @@ export default function StudioSessionPlayerPage() {
                 <button type="button" onClick={() => { setAnnotationTool('laser'); setFullscreenDrawOpen(false); }} className={`grid h-10 w-10 place-items-center rounded-lg ${annotationTool === 'laser' ? 'bg-red-600' : 'hover:bg-white/15'}`} title="Laser pointer" aria-label="Laser pointer" aria-pressed={annotationTool === 'laser'}><Crosshair size={18} /></button>
                 <button type="button" onClick={() => { setAnnotationTool('pen'); setFullscreenDrawOpen(false); }} className={`grid h-10 w-10 place-items-center rounded-lg ${annotationTool === 'pen' ? 'bg-blue-600' : 'hover:bg-white/15'}`} title="Pen" aria-label="Pen" aria-pressed={annotationTool === 'pen'}><PenLine size={18} /></button>
                 <button type="button" onClick={() => { setAnnotationTool('highlighter'); setFullscreenDrawOpen(false); }} className={`grid h-10 w-10 place-items-center rounded-lg ${annotationTool === 'highlighter' ? 'bg-amber-500 text-slate-950' : 'hover:bg-white/15'}`} title="Highlighter" aria-label="Highlighter" aria-pressed={annotationTool === 'highlighter'}><Highlighter size={18} /></button>
+                <label className="relative grid h-10 w-10 cursor-pointer place-items-center rounded-lg hover:bg-white/15" title="Ink colour" aria-label="Ink colour"><Palette size={18} /><span className="absolute bottom-1 h-1 w-5 rounded-full ring-1 ring-white/60" style={{ backgroundColor: annotationColor }} /><input type="color" value={annotationColor} onChange={(event) => setAnnotationColor(event.target.value)} className="absolute inset-0 cursor-pointer opacity-0" aria-label="Choose ink colour" /></label>
                 <button type="button" onClick={() => { setAnnotationTool('eraser'); setFullscreenDrawOpen(false); }} className={`grid h-10 w-10 place-items-center rounded-lg ${annotationTool === 'eraser' ? 'bg-blue-600' : 'hover:bg-white/15'}`} title="Eraser" aria-label="Eraser" aria-pressed={annotationTool === 'eraser'}><Eraser size={18} /></button>
                 <button type="button" disabled={teacherAnnotations.length === 0} onClick={() => { setTeacherAnnotations([]); setFullscreenDrawOpen(false); }} className="grid h-10 w-10 place-items-center rounded-lg text-red-300 hover:bg-red-500/20 disabled:opacity-30" title="Erase all ink on slide" aria-label="Erase all ink on slide"><Trash2 size={18} /></button>
               </div>
@@ -1746,8 +1754,8 @@ export default function StudioSessionPlayerPage() {
                 </div>
               </div>
             ) : null}
-            <div className="absolute bottom-2 left-3 z-[100] flex items-center gap-2">
-              <div className="flex items-center gap-1.5" role="toolbar" aria-label="Fullscreen presentation controls">
+            <div className="absolute bottom-2 left-3 z-[100] flex items-center gap-1.5">
+              {fullscreenControlsOpen ? <div className="flex items-center gap-1.5" role="toolbar" aria-label="Fullscreen presentation controls">
                 <button type="button" disabled={discoveryItem ? discoveryItem.type !== 'session' || discoveryIndex <= 0 : animationStep <= 0 && currentIndex <= 0} onClick={() => discoveryItem ? setDiscoveryScreenId(discoveryScreens[discoveryIndex - 1]?.screen_id ?? null) : retreatPresenter()} className="grid h-10 w-10 place-items-center rounded-lg border border-slate-300 bg-white text-black shadow-sm hover:bg-slate-100 disabled:opacity-30" title="Previous" aria-label="Previous"><ChevronLeft size={20} /></button>
                 <button type="button" onClick={() => { setFullscreenSlidesOpen(false); if (fullscreenDrawOpen || annotationTool !== 'pointer') { setFullscreenDrawOpen(false); setAnnotationTool('pointer'); } else setFullscreenDrawOpen(true); }} className={`grid h-10 w-10 place-items-center rounded-lg border text-black shadow-sm ${fullscreenDrawOpen || annotationTool !== 'pointer' ? 'border-slate-400 bg-slate-200' : 'border-slate-300 bg-white hover:bg-slate-100'}`} title={annotationTool !== 'pointer' ? 'Turn off drawing tools' : 'Drawing tools'} aria-label={annotationTool !== 'pointer' ? 'Turn off drawing tools' : 'Drawing tools'} aria-expanded={fullscreenDrawOpen} aria-pressed={annotationTool !== 'pointer'}><PenLine size={19} /></button>
                 <button type="button" onClick={() => { setFullscreenSlidesOpen((open) => !open); setFullscreenDrawOpen(false); }} className={`grid h-10 w-10 place-items-center rounded-lg border text-black shadow-sm ${fullscreenSlidesOpen ? 'border-slate-400 bg-slate-200' : 'border-slate-300 bg-white hover:bg-slate-100'}`} title="All slides" aria-label="All slides" aria-expanded={fullscreenSlidesOpen}><Grid3X3 size={19} /></button>
@@ -1755,7 +1763,8 @@ export default function StudioSessionPlayerPage() {
                 {!previewMode ? <button type="button" onClick={() => { setFullscreenDrawOpen(false); setFullscreenSlidesOpen(false); setAnnotationTool('pointer'); void openTeachingMaterials(); }} className={`grid h-10 w-10 place-items-center rounded-lg border text-black shadow-sm ${materialsOpen || curriculumPreview ? 'border-slate-400 bg-slate-200' : 'border-slate-300 bg-white hover:bg-slate-100'}`} title={materialsOpen || curriculumPreview ? 'Close teaching materials' : 'Teaching materials'} aria-label={materialsOpen || curriculumPreview ? 'Close teaching materials' : 'Teaching materials'} aria-pressed={materialsOpen || Boolean(curriculumPreview)}><FileText size={18} /></button> : null}
                 <button type="button" disabled={discoveryItem ? discoveryItem.type !== 'session' || discoveryIndex < 0 || discoveryIndex >= discoveryScreens.length - 1 : animationStep >= animationTimeline.maxStep && (currentIndex < 0 || currentIndex >= screens.length - 1)} onClick={() => discoveryItem ? setDiscoveryScreenId(discoveryScreens[discoveryIndex + 1]?.screen_id ?? null) : advancePresenter()} className="grid h-10 w-10 place-items-center rounded-lg border border-slate-300 bg-white text-black shadow-sm hover:bg-slate-100 disabled:opacity-30" title="Next" aria-label="Next"><ChevronRight size={20} /></button>
                 <button type="button" onClick={() => void toggleFullScreen()} className="grid h-10 w-10 place-items-center rounded-lg border border-slate-300 bg-white text-black shadow-sm hover:bg-slate-100" title="Exit full screen" aria-label="Exit full screen"><Minimize2 size={19} /></button>
-              </div>
+              </div> : null}
+              <button type="button" onClick={() => { setFullscreenControlsOpen((open) => !open); setFullscreenDrawOpen(false); setFullscreenSlidesOpen(false); }} className="grid h-10 w-10 place-items-center rounded-lg border border-slate-300 bg-white text-black shadow-sm hover:bg-slate-100" title={fullscreenControlsOpen ? 'Collapse presentation controls' : 'Show presentation controls'} aria-label={fullscreenControlsOpen ? 'Collapse presentation controls' : 'Show presentation controls'} aria-expanded={fullscreenControlsOpen}>{fullscreenControlsOpen ? <PanelLeftClose size={19} /> : <PanelLeftOpen size={19} />}</button>
             </div>
           </>
         ) : null}

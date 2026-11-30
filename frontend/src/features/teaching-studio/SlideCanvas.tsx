@@ -258,7 +258,9 @@ export default function SlideCanvas({
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const scale = fitScale(available.width, available.height) * Math.max(0.25, zoom);
+  const scale = (immersiveViewport
+    ? Math.max(available.width / MASTER.width, available.height / MASTER.height)
+    : fitScale(available.width, available.height)) * Math.max(0.25, zoom);
   scaleRef.current = scale;
   onSelectObjectRef.current = onSelectObject;
   allowCanvasOverflowRef.current = allowCanvasOverflow;
@@ -360,8 +362,8 @@ export default function SlideCanvas({
   }, [allowCanvasOverflow, interaction, layout?.slots, slide.objects]);
   const workspaceWidth = (workspaceBounds.maxX - workspaceBounds.minX) * scale;
   const workspaceHeight = (workspaceBounds.maxY - workspaceBounds.minY) * scale;
-  const canvasNeedsScrolling = workspaceWidth > available.width + 0.5
-    || workspaceHeight > available.height + 0.5;
+  const canvasNeedsScrolling = !immersiveViewport && (workspaceWidth > available.width + 0.5
+    || workspaceHeight > available.height + 0.5);
   useLayoutEffect(() => {
     if (!allowCanvasOverflow || scale <= 0) return;
     const viewport = containerRef.current;
@@ -1152,7 +1154,7 @@ export default function SlideCanvas({
           {canvasOverlay}
           <svg
             viewBox={`0 0 ${MASTER.width} ${MASTER.height}`}
-            className={`absolute inset-0 z-10 h-full w-full touch-none ${drawingEnabled ? 'cursor-crosshair' : interactionOverlayEnabled ? 'cursor-none' : 'pointer-events-none'}`}
+            className={`absolute inset-0 h-full w-full touch-none ${drawingEnabled ? 'z-[70] cursor-crosshair' : `z-10 ${interactionOverlayEnabled ? 'cursor-none' : 'pointer-events-none'}`}`}
             onPointerDown={beginDrawing}
             onPointerMove={continueDrawing}
             onPointerUp={finishDrawing}

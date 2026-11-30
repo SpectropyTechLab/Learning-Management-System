@@ -688,6 +688,7 @@ export default function TeachingStudioPage() {
   const [leftPanelOpen, setLeftPanelOpen] = useState(true);
   const [scriptOverlayOpen, setScriptOverlayOpen] = useState(false);
   const [rightPanelOpen, setRightPanelOpen] = useState(false);
+  const [openedDockPanels, setOpenedDockPanels] = useState<Array<'layers' | 'animations'>>([]);
   const [editorFocusMode, setEditorFocusMode] = useState(false);
   const [showCanvasGuides, setShowCanvasGuides] = useState(false);
   const editorViewportRef = useRef<HTMLDivElement>(null);
@@ -698,6 +699,7 @@ export default function TeachingStudioPage() {
     workflowStatus && ['submitted', 'approved', 'published'].includes(workflowStatus.status),
   );
   const toolPanelOpen = rightPanelOpen && !editorReadOnly;
+  const showDockPaneSwitcher = toolPanelOpen && openedDockPanels.length > 1;
   const showLegacyEditor = false;
   const [screenAction, setScreenAction] = useState<'remove-layout' | 'delete-screen' | null>(null);
   const [screenActionBusy, setScreenActionBusy] = useState(false);
@@ -4376,12 +4378,27 @@ export default function TeachingStudioPage() {
     toast.success(locked ? 'Animation Painter locked. Apply it to multiple components; press Escape to stop.' : 'Animation Painter active. Select another component.');
   };
   const openAnimationPane = () => {
+    setOpenedDockPanels((current) => current.includes('animations') ? current : [...current, 'animations']);
     setPanel('animations');
     setRightPanelOpen(true);
   };
   const openSelectionPane = () => {
+    setOpenedDockPanels((current) => current.includes('layers') ? current : [...current, 'layers']);
     setPanel('layers');
     setRightPanelOpen(true);
+  };
+  const closeRightPanel = () => {
+    if (panel === 'layers' || panel === 'animations') {
+      const remaining = openedDockPanels.filter((candidate) => candidate !== panel);
+      setOpenedDockPanels(remaining);
+      const next = remaining.at(-1);
+      if (next) {
+        setPanel(next);
+        setRightPanelOpen(true);
+        return;
+      }
+    }
+    setRightPanelOpen(false);
   };
   const alignSelectedElement = (alignment: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom') => {
     if (!selectedElement) return;
@@ -4496,6 +4513,8 @@ export default function TeachingStudioPage() {
     { id: 'drawing', label: 'Drawing', icon: <Paintbrush size={17} /> },
   ] as const;
   const toggleStudioTool = (tool: (typeof studioTools)[number]['id']) => {
+    if (tool === 'animations')
+      setOpenedDockPanels((current) => current.includes('animations') ? current : [...current, 'animations']);
     setPanel(tool);
     setRightPanelOpen((open) => panel === tool ? !open : true);
   };
@@ -5611,7 +5630,7 @@ export default function TeachingStudioPage() {
           </div>
         )}
         <div
-          className={`studio-editor-workspace relative grid min-h-0 flex-1 overflow-hidden ${leftPanelOpen ? 'has-left-panel' : ''} ${toolPanelOpen ? 'has-right-panel has-compact-right-panel' : ''} ${toolPanelOpen && panel === 'layers' ? 'has-layers-panel' : ''} ${toolPanelOpen && panel === 'animations' ? 'has-animation-panel' : ''}`}
+          className={`studio-editor-workspace relative grid min-h-0 flex-1 overflow-hidden ${leftPanelOpen ? 'has-left-panel' : ''} ${toolPanelOpen ? 'has-right-panel has-compact-right-panel' : ''} ${toolPanelOpen && panel === 'layers' ? 'has-layers-panel' : ''} ${toolPanelOpen && panel === 'animations' ? 'has-animation-panel' : ''} ${showDockPaneSwitcher ? 'has-pane-switcher' : ''}`}
         >
           <aside className={`studio-editor-left-panel ${leftPanelOpen ? 'is-expanded' : ''} flex min-h-0 overflow-visible`}>
             {!leftPanelOpen ? <nav aria-label="Open Screen navigation" className="flex shrink-0 items-center">
@@ -5789,24 +5808,24 @@ export default function TeachingStudioPage() {
             ) : null}
           </main>
           {!editorReadOnly && rightPanelOpen && (
-            <aside className={`studio-editor-tools-panel ${toolPanelOpen ? 'is-expanded is-compact' : ''} ${panel === 'layers' ? 'is-layers' : ''} ${panel === 'animations' ? 'is-animation' : ''} flex min-h-0 overflow-visible`}>
-              <nav aria-label="Studio tools" className="hidden">
-                {studioTools.filter((tool) => !('hidden' in tool && tool.hidden)).map((tool) => (
+            <aside className={`studio-editor-tools-panel ${toolPanelOpen ? 'is-expanded is-compact' : ''} ${panel === 'layers' ? 'is-layers' : ''} ${panel === 'animations' ? 'is-animation' : ''} ${showDockPaneSwitcher ? 'has-pane-switcher' : ''} flex min-h-0 overflow-visible`}>
+              <nav aria-label="Open right panes" className={`studio-editor-pane-switcher ${showDockPaneSwitcher ? 'flex' : 'hidden'} shrink-0 flex-col items-center border border-slate-200 bg-white py-0.5`}>
+                {openedDockPanels.map((dockPanel) => (
                   <button
-                    key={tool.id}
+                    key={dockPanel}
                     type="button"
-                    onClick={() => toggleStudioTool(tool.id)}
-                    title={tool.label}
-                    aria-label={tool.label}
-                    aria-expanded={rightPanelOpen && panel === tool.id}
-                    className={`inline-flex h-10 w-10 shrink-0 touch-manipulation items-center justify-center rounded-lg ${rightPanelOpen && panel === tool.id ? 'bg-blue-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
+                    onClick={() => { setPanel(dockPanel); setRightPanelOpen(true); }}
+                    title={dockPanel === 'layers' ? 'Selection Pane' : 'Animation Pane'}
+                    aria-label={dockPanel === 'layers' ? 'Selection Pane' : 'Animation Pane'}
+                    aria-pressed={panel === dockPanel}
+                    className={`inline-flex h-8 w-8 shrink-0 touch-manipulation items-center justify-center rounded-sm ${panel === dockPanel ? 'bg-blue-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
                   >
-                    {tool.icon}
+                    {dockPanel === 'layers' ? <ListOrdered size={16} /> : <Sparkles size={16} />}
                   </button>
                 ))}
               </nav>
               <div aria-hidden={!toolPanelOpen} className={`studio-editor-tools-content ${toolPanelOpen ? 'is-open' : 'is-closed'} relative min-h-0 min-w-0 flex-1 overscroll-contain ${panel === 'animations' ? 'overflow-hidden p-2' : 'overflow-auto [scrollbar-gutter:stable]'} ${panel === 'layers' ? 'p-1.5' : panel === 'animations' ? '' : 'p-2'}`}>
-                {panel !== 'insert-resources' ? panel === 'animations' ? <button type="button" title="Close pane" aria-label="Close pane" onClick={() => setRightPanelOpen(false)} className="absolute right-1.5 top-1.5 z-10 grid h-7 w-7 place-items-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"><X size={13} /></button> : <div className="mb-1 flex justify-end"><button type="button" title="Close pane" aria-label="Close pane" onClick={() => setRightPanelOpen(false)} className="grid h-7 w-7 place-items-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-100"><X size={13} /></button></div> : null}
+                {panel !== 'insert-resources' ? panel === 'animations' ? <button type="button" title="Close pane" aria-label="Close pane" onClick={closeRightPanel} className="absolute right-1.5 top-1.5 z-10 grid h-7 w-7 place-items-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"><X size={13} /></button> : <div className="mb-1 flex justify-end"><button type="button" title="Close pane" aria-label="Close pane" onClick={closeRightPanel} className="grid h-7 w-7 place-items-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-100"><X size={13} /></button></div> : null}
                 {panel === 'layers' && (
                   <StudioLayersPanel screen={selectedScreen} selectedElementId={selectedElementId} readOnly={editorReadOnly} onSelect={(elementId) => selectElementAndOpenControls(elementId, false, true)} onCommit={commitElements} />
                 )}

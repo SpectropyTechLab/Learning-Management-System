@@ -61,11 +61,22 @@ test('Floating whiteboards remain draggable and resizable inside phone and table
 
 test('Session Player uses responsive teacher controls and touch-sized navigation', () => {
   const player = read('frontend/src/features/teaching-studio/StudioSessionPlayerPage.tsx');
+  const canvas = read('frontend/src/features/teaching-studio/SlideCanvas.tsx');
   const layout = read('frontend/src/components/layout/DashboardLayout.tsx');
 
   assert.match(player, /studio-player-controls/);
   assert.match(player, /grid-cols-\[3rem_minmax\(0,1fr\)\]/);
-  assert.match(player, /audienceMode \? 'grid-cols-1 gap-0 p-0' : fullScreen \? 'grid-cols-1 gap-0 px-0 pb-14 pt-0'/);
+  assert.match(player, /audienceMode \? 'grid-cols-1 gap-0 p-0' : fullScreen \? 'grid-cols-1 gap-0 p-0'/);
+  assert.doesNotMatch(player, /fullScreen \? 'grid-cols-1 gap-0 [^']*pb-14/);
+  assert.match(canvas, /immersiveViewport\s*\? Math\.max\(available\.width \/ MASTER\.width, available\.height \/ MASTER\.height\)/);
+  assert.match(canvas, /const canvasNeedsScrolling = !immersiveViewport/);
+  assert.match(canvas, /drawingEnabled \? 'z-\[70\] cursor-crosshair'/);
+  assert.match(player, /fullscreenControlsOpen/);
+  assert.match(player, /Collapse presentation controls/);
+  assert.match(player, /Show presentation controls/);
+  assert.match(player, /isTrackedBranchUser \|\| fullScreen/);
+  assert.match(player, /annotationTool=\{activeAnnotationTool\}/);
+  assert.match(player, /aria-label="Choose ink colour"/);
   assert.match(player, /min-h-11 touch-manipulation/);
   assert.match(layout, /100dvh/);
 });
