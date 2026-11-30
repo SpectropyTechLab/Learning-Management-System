@@ -1404,7 +1404,7 @@ html.studio-vt-flash::view-transition-new(studio-slide) { animation-name: studio
 }
 
 .studio-editor-viewport .studio-editor-workspace.has-left-panel .studio-editor-canvas {
-  padding-left: min(288px, 38vw);
+  padding-left: min(208px, 28vw);
 }
 
 .studio-editor-viewport .studio-editor-workspace.has-right-panel .studio-editor-canvas {
@@ -1426,7 +1426,7 @@ html.studio-vt-flash::view-transition-new(studio-slide) { animation-name: studio
 .studio-editor-viewport .studio-editor-left-panel,
 .studio-editor-viewport .studio-editor-tools-panel {
   position: absolute;
-  inset-block: 0.25rem;
+  inset-block: 0.125rem;
   z-index: 60;
   width: 3rem;
   border: 0;
@@ -1437,15 +1437,15 @@ html.studio-vt-flash::view-transition-new(studio-slide) { animation-name: studio
 }
 
 .studio-editor-viewport .studio-editor-left-panel {
-  left: 0.25rem;
+  left: 0.125rem;
 }
 
 .studio-editor-viewport .studio-editor-tools-panel {
-  right: 0.25rem;
+  right: 0.125rem;
 }
 
 .studio-editor-viewport .studio-editor-left-panel.is-expanded {
-  width: min(284px, 38vw);
+  width: min(204px, 28vw);
 }
 
 .studio-editor-viewport .studio-editor-tools-panel.is-expanded {
@@ -1462,6 +1462,33 @@ html.studio-vt-flash::view-transition-new(studio-slide) { animation-name: studio
 
 .studio-editor-viewport .studio-editor-tools-panel.is-expanded.is-compact.is-animation {
   width: min(276px, 33vw);
+}
+
+@media (min-width: 1024px) {
+  .studio-editor-viewport .studio-editor-workspace.has-right-panel {
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 312px) !important;
+    transition: grid-template-columns 340ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .studio-editor-viewport .studio-editor-workspace.has-layers-panel,
+  .studio-editor-viewport .studio-editor-workspace.has-animation-panel {
+    grid-template-columns: minmax(0, 1fr) minmax(232px, 276px) !important;
+  }
+
+  .studio-editor-viewport .studio-editor-workspace.has-right-panel .studio-editor-canvas {
+    padding-right: 0;
+  }
+
+  .studio-editor-viewport .studio-editor-workspace.has-right-panel .studio-editor-tools-panel {
+    position: relative;
+    inset: auto;
+    grid-column: 2;
+    grid-row: 1;
+    align-self: stretch;
+    width: auto;
+    min-width: 0;
+    margin: 0.125rem 0.125rem 0.125rem 0;
+  }
 }
 
 .studio-editor-viewport .studio-editor-left-panel > nav,
@@ -1604,11 +1631,76 @@ html.studio-vt-flash::view-transition-new(studio-slide) { animation-name: studio
 
 .studio-editor-slide-frame {
   min-height: 0;
-  inset: 0.25rem !important;
+  inset: 0.125rem !important;
+}
+
+.studio-editor-canvas-stage [data-testid='slide-viewport'] {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.studio-editor-canvas-stage [data-testid='slide-viewport']::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .studio-editor-status-bar {
   box-shadow: 0 -1px 0 rgb(148 163 184 / 16%);
+}
+
+.studio-editor-viewport {
+  gap: 0.125rem !important;
+  padding: 0.125rem !important;
+}
+
+.studio-editor-viewport .studio-adaptive-ribbon,
+.studio-editor-viewport .studio-editor-left-content,
+.studio-editor-viewport .studio-editor-tools-content,
+.studio-editor-viewport .studio-editor-canvas-stage {
+  border-radius: 0.25rem !important;
+}
+
+.studio-editor-viewport .studio-editor-left-content,
+.studio-editor-viewport .studio-editor-tools-content {
+  margin-inline: 0;
+}
+
+@media (min-width: 1024px) {
+  .studio-editor-viewport .studio-editor-workspace.has-pane-switcher {
+    grid-template-columns: minmax(0, 1fr) minmax(264px, 308px) !important;
+  }
+
+  .studio-editor-viewport .studio-editor-workspace.has-pane-switcher .studio-editor-tools-panel {
+    grid-column: 2;
+    width: 100% !important;
+    justify-self: stretch;
+  }
+
+  .studio-editor-viewport .studio-editor-tools-panel.has-pane-switcher .studio-editor-tools-content {
+    order: 1;
+    margin-left: 0.125rem;
+    margin-right: 0;
+    border-radius: 0.25rem;
+    box-shadow: 0 1px 3px rgb(15 23 42 / 14%);
+  }
+
+  .studio-editor-viewport .studio-editor-tools-panel .studio-editor-pane-switcher {
+    order: 2;
+    flex: 0 0 2rem;
+    width: 2rem;
+    min-width: 2rem;
+    margin-left: 0;
+    border-radius: 0.125rem;
+    box-shadow: none;
+    pointer-events: auto;
+  }
+
+  .studio-editor-viewport .studio-editor-workspace.has-pane-switcher .studio-editor-tools-panel {
+    margin-top: 0.125rem;
+    margin-right: 0;
+    margin-bottom: 0.125rem;
+  }
 }
 
 @media (hover: none), (pointer: coarse) {

@@ -343,7 +343,9 @@ test('target search excludes the source Session and exposes Screens from each la
   });
   assert.equal(result.context.chapter_id, 8);
   assert.match(calls[1].sql, /se\.id <> \$1/);
-  assert.match(calls[1].sql, /ch\.id = \$3/);
+  assert.match(calls[1].sql, /se\.client_id IS NOT DISTINCT FROM \$2/);
+  assert.doesNotMatch(calls[1].sql, /AND ch\.id = \$\d/);
+  assert.deepEqual(calls[1].params, [25, 7, null, null]);
   assert.match(calls[1].sql, /ORDER BY release_number DESC LIMIT 1/);
   assert.doesNotMatch(calls[1].sql, /se\.status = 'published'/);
 });

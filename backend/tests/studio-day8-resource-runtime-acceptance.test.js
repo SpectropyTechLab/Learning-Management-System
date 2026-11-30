@@ -219,11 +219,31 @@ test('HTML and browser ZIP launches serve only immutable manifest files', async 
         },
       },
     }],
+    [303, {
+      id: 303,
+      resource_id: 203,
+      client_id: 12,
+      resource_type: 'simulation',
+      is_active: true,
+      storage_key: 'resources/simulation.html',
+      entry_point: 'index.html',
+      mime_type: 'text/plain',
+      file_size: 31,
+      metadata_json: {
+        runtime: {
+          kind: 'single_html',
+          entry_point: 'index.html',
+          package_prefix: null,
+          files: [{ path: 'index.html', mime_type: 'text/plain', size: 31 }],
+        },
+      },
+    }],
   ]);
   const storedBytes = new Map([
     ['resources/lesson.html', Buffer.from('<h1>Standalone HTML</h1>')],
     ['runtime-packages/package-302/lesson/index.html', Buffer.from('<script src="app.js"></script>')],
     ['runtime-packages/package-302/lesson/app.js', Buffer.from('window.ready=true;')],
+    ['resources/simulation.html', Buffer.from('<!doctype html><title>Sim</title>')],
   ]);
   const downloadedKeys = [];
   const originalQuery = pool.query;
@@ -244,7 +264,7 @@ test('HTML and browser ZIP launches serve only immutable manifest files', async 
     supabase.storage.from = originalFrom;
   });
 
-  for (const [versionId, entryPoint] of [[301, 'index.html'], [302, 'lesson/index.html']]) {
+  for (const [versionId, entryPoint] of [[301, 'index.html'], [302, 'lesson/index.html'], [303, 'index.html']]) {
     const launch = await createRuntimeLaunch({ versionId, user: author });
     assert.equal(launch.launchable, true);
     assert.deepEqual(launch.sandbox, [
@@ -277,5 +297,6 @@ test('HTML and browser ZIP launches serve only immutable manifest files', async 
   assert.deepEqual(downloadedKeys, [
     'resources/lesson.html',
     'runtime-packages/package-302/lesson/index.html',
+    'resources/simulation.html',
   ]);
 });

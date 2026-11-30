@@ -13,6 +13,7 @@ const previewPreferenceCache = new Map<number, number | null>();
 const resourceUrlCache = new Map<number, { url: string; createdAt: number }>();
 const preparationCache = new Map<number, Promise<void>>();
 const PREPARATION_CONCURRENCY = 3;
+const EXECUTABLE_RESOURCE_TYPES = new Set(['scorm', 'html', 'zip', 'simulation']);
 
 export const cacheSessionPreview = (
   sessionId: number,
@@ -151,7 +152,7 @@ export const prepareSessionPreviewResources = async (
   const mappings = new Map<number, PublishedResourceMapping>();
   screens.forEach((screen) => screen.elements.forEach((element) => {
     const mapping = element.resource_mapping;
-    if (!mapping || mapping.external_url || mapping.resource_type === 'document' || mapping.resource_type === 'scorm') return;
+    if (!mapping || mapping.external_url || mapping.resource_type === 'document' || EXECUTABLE_RESOURCE_TYPES.has(mapping.resource_type)) return;
     if (!mappings.has(mapping.resource_version_id)) mappings.set(mapping.resource_version_id, mapping);
   }));
   const queue = [...mappings.values()];

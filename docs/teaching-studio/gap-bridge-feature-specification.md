@@ -1,7 +1,7 @@
 # Teaching Studio Gap Bridge Feature Specification
 
-**Status:** Product behavior confirmed; Milestones 1-5 implemented locally (database migration not yet deployed)  
-**Date:** 27 November 2026  
+**Status:** Product behavior confirmed; Milestones 1-5 implemented locally (database migration not yet deployed)
+**Date:** 27 November 2026
 **Scope:** Authoring, publication, and teacher presentation runtime for version 1
 
 ## 1. Purpose
