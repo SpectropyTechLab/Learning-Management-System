@@ -86,6 +86,8 @@ test('Screen navigation is a PowerPoint-style thumbnail rail with pointer reorde
   assert.match(editor, /onPointerMove=\{moveDraggedScreen\}/);
   assert.match(editor, /void selectScreen\(screenId\)/);
   assert.match(editor, /void saveScreenOrder\(reorderIdsRef\.current\)/);
+  assert.match(editor, /flex w-8 shrink-0 flex-col items-center justify-center gap-0\.5/);
+  assert.doesNotMatch(editor, /grid aspect-video w-full place-items-center/);
   assert.doesNotMatch(editor, /reorderOpen/);
   assert.doesNotMatch(editor, /studio-context-secondary/);
 });
@@ -495,9 +497,13 @@ test('Session Preview prepares prioritized resources in the background and keeps
   assert.match(editor, /prepareSessionPreviewImages\(preview, getStudioResourcePreview, preferredScreenId\)/);
   assert.doesNotMatch(editor, /await prepareSessionPreviewImages/);
   assert.match(player, /getCachedSessionPreview\(sessionId\)/);
+  assert.match(player, /const releaseId = release\?\.id \?\? 0;/);
   assert.match(player, /useState\(!initialPreviewRef\.current\)/);
   assert.match(player, /clearCachedSessionPreview\(sessionId\)/);
   assert.match(player, /getCachedResourcePreviewUrl\(mapping\.resource_version_id\)/);
+  assert.match(player, /previewMode && !executableResource \? getCachedResourcePreviewUrl/);
+  assert.match(player, /\['scorm', 'html', 'zip', 'simulation'\]\.includes\(mapping\.resource_type\)/);
+  assert.match(preparation, /EXECUTABLE_RESOURCE_TYPES\.has\(mapping\.resource_type\)/);
   assert.match(player, /void prepareSessionPreviewResources/);
   assert.doesNotMatch(player, /await prepareSessionPreviewResources/);
   assert.match(player, /preparedPreviewScreens\.map/);

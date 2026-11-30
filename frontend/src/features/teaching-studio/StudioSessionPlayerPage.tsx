@@ -197,7 +197,9 @@ function PublishedImage({ source, alt, content, children, onReady }: { source: s
 }
 
 function PublishedResource({ releaseId, mapping, previewMode = false, elementContent, onMediaTime, onReady }: { releaseId: number; mapping: PublishedResourceMapping; previewMode?: boolean; elementContent?: Record<string, unknown>; onMediaTime?: (previousSeconds: number, currentSeconds: number) => void; onReady?: () => void }) {
-  const [source, setSource] = useState(mapping.external_url || (previewMode ? getCachedResourcePreviewUrl(mapping.resource_version_id) : ''));
+  const executableResource = ['scorm', 'html', 'zip', 'simulation'].includes(mapping.resource_type);
+  const initialSource = mapping.external_url || (previewMode && !executableResource ? getCachedResourcePreviewUrl(mapping.resource_version_id) : '');
+  const [source, setSource] = useState(initialSource);
   const [error, setError] = useState('');
   const [objectPreview, setObjectPreview] = useState<StudioObjectPreviewDescriptor | null>(null);
   const [scormAttemptId, setScormAttemptId] = useState<number | null>(null);
@@ -210,7 +212,11 @@ function PublishedResource({ releaseId, mapping, previewMode = false, elementCon
 
   useEffect(() => {
     readyReportedRef.current = false;
-  }, [mapping.resource_version_id, mapping.external_url]);
+    setSource(mapping.external_url || (previewMode && !executableResource ? getCachedResourcePreviewUrl(mapping.resource_version_id) : ''));
+    setError('');
+    setObjectPreview(null);
+    setScormAttemptId(null);
+  }, [executableResource, mapping.external_url, mapping.resource_version_id, previewMode]);
 
   useEffect(() => {
     if (!source || mapping.resource_type !== 'presentation') return;
@@ -651,6 +657,7 @@ export default function StudioSessionPlayerPage() {
   const [presenterMode, setPresenterMode] = useState(false);
   const [presenterData, setPresenterData] = useState<PublishedPresenterData | null>(null);
   const [presenterDataBusy, setPresenterDataBusy] = useState(false);
+  const releaseId = release?.id ?? 0;
 
   const presentationChannel = new URLSearchParams(window.location.search).get('channel');
   const audienceMode = new URLSearchParams(window.location.search).get('mode') === 'audience';
