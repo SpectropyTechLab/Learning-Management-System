@@ -137,7 +137,7 @@ test('Screens alone use the left pane while Script opens from View', () => {
   const leftPaneStart = editor.indexOf('aria-label="Screen navigation"');
   const leftPaneEnd = editor.indexOf('aria-label="Select Session"', leftPaneStart);
   const leftPane = editor.slice(leftPaneStart, leftPaneEnd);
-  assert.match(leftPane, />Screens</);
+  assert.match(leftPane, />\s*Screens\s*</);
   assert.doesNotMatch(leftPane, />Script</);
   assert.match(leftPane, /Close Screens/);
   assert.doesNotMatch(leftPane, /Add Screen|Screen metadata|Edit layout|Remove layout/);
