@@ -16,6 +16,7 @@ import {
   CloudOff,
   Download,
   Eye,
+  EyeOff,
   Eraser,
   Focus,
   FileUp,
@@ -61,18 +62,22 @@ import toast from 'react-hot-toast';
 import {
   createBlankStudioScreen,
   deleteStudioScreen,
+  duplicateStudioScreen,
   getStudioErrorDetails,
   getStudioErrorMessage,
   getStudioScreen,
   listStudioScreens,
+  restoreStudioScreenTransitions,
   reorderStudioScreens,
   updateStudioScreen,
+  updateStudioScreenTransitions,
 } from './api/studioScreensApi';
 import BlankScreenCanvas from './components/BlankScreenCanvas';
 import StudioScreenNavigator from './components/StudioScreenNavigator';
 import StudioGapBridgePane from './components/StudioGapBridgePane';
 import StudioGapBridgeRibbonAdd from './components/StudioGapBridgeRibbonAdd';
 import {
+  deleteStudioGapBridge,
   listStudioGapBridges,
   updateStudioGapBridge,
   type StudioGapBridge,
@@ -82,6 +87,7 @@ import StudioLayoutGallery from './components/StudioLayoutGallery';
 import StudioLayoutRibbon from './components/StudioLayoutRibbon';
 import StudioWorkflowPanel from './components/StudioWorkflowPanel';
 import StudioElementPanel from './components/StudioElementPanel';
+import { applyStudioTextBoxCommand } from './components/StudioCanvasTextElement';
 import StudioAnimationsPanel from './components/StudioAnimationsPanel';
 import StudioAnimationRibbonGallery from './components/StudioAnimationRibbonGallery';
 import StudioAnimationMenu from './components/StudioAnimationMenu';
@@ -95,16 +101,18 @@ import {
 import { STUDIO_EQUATION_GROUPS } from './components/StudioMathPanel';
 import StudioEquationRibbon from './components/StudioEquationRibbon';
 import { inlineEquationInsertionOffset } from './components/studioEquationControlModel';
-import { dispatchStudioTextCommand } from './components/studioTextCommands';
+import { dispatchStudioTextCommand, type StudioTextCommand } from './components/studioTextCommands';
 import StudioShapesPanel, { STUDIO_SHAPE_GROUPS } from './components/StudioShapesPanel';
 import StudioShapeElement from './components/StudioShapeElement';
 import StudioColourMenu from './components/StudioColourMenu';
+import StudioBackgroundImageMenu from './components/StudioBackgroundImageMenu';
 import { inlineShapeToken, type InlineShapeData } from './components/studioInlineShape';
 import StudioIconButton from './components/StudioIconButton';
 import StudioAdaptiveRibbon, { type StudioRibbonGroup } from './components/StudioAdaptiveRibbon';
 import StudioClipboardGroup from './components/StudioClipboardGroup';
 import PasteOptionsMenu from './components/PasteOptionsMenu';
 import PptxImportDialog from './importing/ui/PptxImportDialog';
+import { exportPptx } from './api/studioPptxImportApi';
 import StudioElementContextMenu from './components/StudioElementContextMenu';
 import {
   applyStudioElementFormat,
@@ -132,6 +140,8 @@ import {
 import { studioRibbonTabs, type StudioRibbonTabId } from './components/studioRibbonModel';
 import StudioDrawingPanel from './components/StudioDrawingPanel';
 import StudioTransitionRibbon from './components/StudioTransitionRibbon';
+import { replayStudioTransition } from './components/studioTransition';
+import { normalizeStudioTransition, type StudioTransitionCustomSound, type StudioTransitionSettings } from './components/studioTransitionModel';
 import StudioRejectionDetailsDialog from './components/StudioRejectionDetailsDialog';
 import StudioTaxonomySelect from './components/StudioTaxonomySelect';
 import {
@@ -273,8 +283,10 @@ import type {
   AuthorDrawingStroke,
   StudioDrawingTool,
   StudioElement,
+  StudioBackgroundImageFill,
   StudioScreen,
   StudioScreenList,
+  StudioScreenSettings,
 } from './types';
 import type { Layout, ObjectType, Slot } from './layouts';
 import { preserveStudioElementBounds } from './studioElementBounds';
@@ -288,7 +300,9 @@ import {
   supportsResourcePlacement,
 } from './resourcePlacement';
 import { studioSetupApi } from './api/studioSetupApi';
+import { getSessionPlayerPreview } from './api/studioPublishedApi';
 import type { StudioSession } from './api/studioSetupApi';
+import { prepareSessionPreviewCriticalScreen, prepareSessionPreviewImages, primeSessionPreview } from './studioSessionPreviewCache';
 import { studioTaxonomyApi } from './api/studioTaxonomyApi';
 import type { StudioTaxonomyTerm } from './api/studioTaxonomyApi';
 
@@ -493,6 +507,7 @@ export default function TeachingStudioPage() {
     screens: [],
   });
   const [selectedScreen, setSelectedScreen] = useState<StudioScreen | null>(null);
+  const [selectedScreenIds, setSelectedScreenIds] = useState<number[]>([]);
   const selectedScreenId = useMemo(() => {
     if (requestedScreenId) return requestedScreenId;
     return screenList.screens[0]?.id ?? null;
@@ -501,6 +516,13 @@ export default function TeachingStudioPage() {
   const [screenListLoaded, setScreenListLoaded] = useState(false);
   const [loadingScreen, setLoadingScreen] = useState(Boolean(sessionId));
   const [creating, setCreating] = useState(false);
+  useEffect(() => {
+    if (!selectedScreenId) {
+      setSelectedScreenIds([]);
+      return;
+    }
+    setSelectedScreenIds((current) => current.includes(selectedScreenId) ? current : [selectedScreenId]);
+  }, [selectedScreenId]);
   const [createScreenOpen, setCreateScreenOpen] = useState(false);
   const [screenMetadataOpen, setScreenMetadataOpen] = useState(false);
   const [newScreenTitle, setNewScreenTitle] = useState('Untitled Screen');
@@ -538,6 +560,11 @@ export default function TeachingStudioPage() {
   const [gapBridgeRenameOpen, setGapBridgeRenameOpen] = useState(false);
   const [gapBridgeRenameName, setGapBridgeRenameName] = useState('');
   const [renamingGapBridge, setRenamingGapBridge] = useState(false);
+  const [gapBridgeDelete, setGapBridgeDelete] = useState<{
+    bridge: StudioGapBridge;
+    sourceScreenId: number;
+  } | null>(null);
+  const [deletingGapBridge, setDeletingGapBridge] = useState(false);
   const [gapBridgesBySource, setGapBridgesBySource] = useState<Record<number, StudioGapBridge[]>>(
     {},
   );
@@ -610,6 +637,7 @@ export default function TeachingStudioPage() {
     setAnimationPreview(null);
   }, [selectedScreenId]);
   const [activeRibbonTab, setActiveRibbonTab] = useState<StudioRibbonTabId>('home');
+  const [shapePointTarget, setShapePointTarget] = useState<string | null>(null);
   const [simulationStudio, setSimulationStudio] = useState<{
     subject?: SimulationSubject;
     templateId?: string;
@@ -844,8 +872,17 @@ export default function TeachingStudioPage() {
     start: number;
     end: number;
   } | null>(null);
-  const [elementPast, setElementPast] = useState<StudioElement[][]>([]);
-  const [elementFuture, setElementFuture] = useState<StudioElement[][]>([]);
+  type ScreenHistorySnapshot = {
+    elements: StudioElement[];
+    settings: StudioScreenSettings;
+    batchTransitions?: Array<{ screenId: number; transition: StudioTransitionSettings }>;
+  };
+  const [elementPast, setElementPast] = useState<ScreenHistorySnapshot[]>([]);
+  const [elementFuture, setElementFuture] = useState<ScreenHistorySnapshot[]>([]);
+  const elementHistoryByScreenRef = useRef(new Map<number, {
+    past: ScreenHistorySnapshot[];
+    future: ScreenHistorySnapshot[];
+  }>());
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [savingScreen, setSavingScreen] = useState(false);
   const [saveStatus, setSaveStatus] = useState<
@@ -907,6 +944,10 @@ export default function TeachingStudioPage() {
   const saveDraftRef = useRef<(source?: 'autosave' | 'manual' | 'navigation') => Promise<boolean>>(
     async () => true,
   );
+
+  useEffect(() => {
+    elementHistoryByScreenRef.current.clear();
+  }, [sessionId]);
 
   useEffect(() => {
     screenListRef.current = screenList;
@@ -1116,10 +1157,11 @@ export default function TeachingStudioPage() {
     }
 
     const applySelectedScreen = (screen: StudioScreen) => {
+      const history = elementHistoryByScreenRef.current.get(screen.id);
       setSelectedScreen(screen);
       setSelectedElementId(null);
-      setElementPast([]);
-      setElementFuture([]);
+      setElementPast(history?.past ?? []);
+      setElementFuture(history?.future ?? []);
       setDrawingPast([]);
       setDrawingFuture([]);
       setHasUnsavedChanges(false);
@@ -1324,6 +1366,52 @@ export default function TeachingStudioPage() {
     }
   };
 
+  const openGapBridgeDelete = () => {
+    if (!selectedGapBridge || !selectedGapBridgeSourceId || editorReadOnly) return;
+    setGapBridgeDelete({
+      bridge: selectedGapBridge,
+      sourceScreenId: selectedGapBridgeSourceId,
+    });
+  };
+
+  const confirmGapBridgeDelete = async () => {
+    if (!gapBridgeDelete || deletingGapBridge) return;
+    const { bridge, sourceScreenId } = gapBridgeDelete;
+    setDeletingGapBridge(true);
+    try {
+      const result = await deleteStudioGapBridge(
+        bridge.id,
+        screenListRef.current.session_revision_no,
+      );
+      updateGapBridgeMap(
+        sourceScreenId,
+        (gapBridgesBySource[sourceScreenId] || []).filter((item) => item.id !== bridge.id),
+      );
+      updateGapBridgeSessionRevision(result.source_session_revision_no);
+      if (selectedGapBridgeId === bridge.id) setSelectedGapBridgeId(null);
+      if (
+        bridge.target_kind === 'child' &&
+        selectedScreen?.id === bridge.target.screen_id
+      ) {
+        setSearchParams({ screen: String(sourceScreenId) }, { replace: true });
+      }
+      setGapBridgeDelete(null);
+      toast.success('Gap Bridge deleted.');
+    } catch (requestError) {
+      const details = getStudioErrorDetails(requestError);
+      toast.error(details.message);
+      if (details.status === 409) {
+        const result = await listStudioGapBridges(sourceScreenId).catch(() => null);
+        if (result) {
+          updateGapBridgeMap(sourceScreenId, result.bridges);
+          updateGapBridgeSessionRevision(result.source_session_revision_no);
+        }
+      }
+    } finally {
+      setDeletingGapBridge(false);
+    }
+  };
+
   useEffect(() => {
     if (!selectedGapBridgeSourceId) return;
     let active = true;
@@ -1354,6 +1442,30 @@ export default function TeachingStudioPage() {
     updateGapBridgeSessionRevision,
   ]);
 
+  const duplicateSelectedScreen = async () => {
+    if (!sessionId || !selectedScreen || creating || editorReadOnly) return;
+    if (hasUnsavedChanges && !(await saveDraftRef.current('navigation'))) return;
+    setCreating(true);
+    setError(null);
+    try {
+      const duplicated = await duplicateStudioScreen(selectedScreen.id);
+      rememberScreenRevision(duplicated);
+      const refreshed = await listStudioScreens(sessionId);
+      refreshed.screens.forEach(rememberScreenRevision);
+      setScreenList(refreshed);
+      setSelectedElementId(null);
+      setSelectedElementIds([]);
+      setSearchParams({ screen: String(duplicated.id) }, { replace: true });
+      toast.success('Screen duplicated.');
+      void loadWorkflow();
+    } catch (requestError) {
+      const message = getStudioErrorMessage(requestError);
+      setError(message);
+      toast.error(message);
+    } finally {
+      setCreating(false);
+    }
+  };
   const editSelectedScreenScript = async () => {
     if (!sessionId || !selectedScreenId) return;
     if (hasUnsavedChanges) {
@@ -1461,6 +1573,23 @@ export default function TeachingStudioPage() {
   const openPreview = async () => {
     if (!sessionId) return;
     if (hasUnsavedChanges && !(await saveDraftRef.current('navigation'))) return;
+    const preferredScreenId = selectedScreenRef.current?.id ?? null;
+    const previewRequest = primeSessionPreview(sessionId, () => getSessionPlayerPreview(sessionId), preferredScreenId);
+    const loadingToast = toast.loading('Preparing presentation…');
+    try {
+      const preview = await previewRequest;
+      let timeoutId = 0;
+      await Promise.race([
+        prepareSessionPreviewCriticalScreen(preview, preferredScreenId, getStudioResourcePreview).catch(() => undefined),
+        new Promise<void>((resolve) => { timeoutId = window.setTimeout(resolve, 1_500); }),
+      ]);
+      if (timeoutId) window.clearTimeout(timeoutId);
+      void prepareSessionPreviewImages(preview, getStudioResourcePreview, preferredScreenId);
+    } catch {
+      // The player retains its normal request path as a safe fallback.
+    } finally {
+      toast.dismiss(loadingToast);
+    }
     navigate(`/studio/player/${sessionId}/preview`);
   };
 
@@ -1788,20 +1917,26 @@ export default function TeachingStudioPage() {
     });
   }, [activeScreenId, screenList.screens, screenResourceCache]);
 
-  const commitElements = useCallback(
-    (elements: StudioElement[], selectElementId?: string | null) => {
-      if (!selectedScreen || editorReadOnly) return;
-      setElementPast((past) => [...past.slice(-99), selectedScreen.elements]);
-      setElementFuture([]);
-      setSelectedScreen({ ...selectedScreen, elements });
-      if (selectElementId !== undefined) {
-        setSelectedElementId(selectElementId);
-        setSelectedElementIds(selectElementId ? [selectElementId] : []);
-      }
-      setHasUnsavedChanges(true);
-    },
-    [editorReadOnly, selectedScreen],
-  );
+  const screenHistorySnapshot = useCallback((screen: StudioScreen): ScreenHistorySnapshot => ({
+    elements: screen.elements,
+    settings: screen.screen_settings_json ?? {},
+  }), []);
+
+  const commitElements = useCallback((elements: StudioElement[], selectElementId?: string | null) => {
+    if (!selectedScreen || editorReadOnly) return;
+    setElementPast((past) => {
+      const nextPast = [...past.slice(-99), screenHistorySnapshot(selectedScreen)];
+      elementHistoryByScreenRef.current.set(selectedScreen.id, { past: nextPast, future: [] });
+      return nextPast;
+    });
+    setElementFuture([]);
+    setSelectedScreen({ ...selectedScreen, elements });
+    if (selectElementId !== undefined) {
+      setSelectedElementId(selectElementId);
+      setSelectedElementIds(selectElementId ? [selectElementId] : []);
+    }
+    setHasUnsavedChanges(true);
+  }, [editorReadOnly, screenHistorySnapshot, selectedScreen]);
 
   const setAuthoredDrawings = (strokes: AuthorDrawingStroke[], recordHistory = true) => {
     if (!selectedScreen || editorReadOnly) return;
@@ -1822,11 +1957,18 @@ export default function TeachingStudioPage() {
 
   const setScreenTransition = (transition: Record<string, unknown>) => {
     if (!selectedScreen || editorReadOnly) return;
+    const normalized = normalizeStudioTransition(transition);
+    setElementPast((past) => {
+      const nextPast = [...past.slice(-99), screenHistorySnapshot(selectedScreen)];
+      elementHistoryByScreenRef.current.set(selectedScreen.id, { past: nextPast, future: [] });
+      return nextPast;
+    });
+    setElementFuture([]);
     setSelectedScreen({
       ...selectedScreen,
       screen_settings_json: {
         ...(selectedScreen.screen_settings_json ?? {}),
-        transition,
+        transition: normalized,
       },
     });
     setHasUnsavedChanges(true);
@@ -1834,46 +1976,39 @@ export default function TeachingStudioPage() {
 
   const applyTransitionToAllScreens = async (transition: Record<string, unknown>) => {
     if (!selectedScreen || editorReadOnly || saveInFlightRef.current) return;
+    if (hasUnsavedChanges && !(await saveDraftRef.current('manual'))) return;
     saveInFlightRef.current = true;
     setSavingScreen(true);
     setSaveStatus('saving');
     try {
-      const sourceScreens = screenList.screens.map((screen) =>
-        screen.id === selectedScreen.id
-          ? {
-              ...selectedScreen,
-              screen_settings_json: {
-                ...(selectedScreen.screen_settings_json ?? {}),
-                transition,
-              },
-            }
-          : screen,
+      const normalized = normalizeStudioTransition(transition);
+      const before = screenList.screens.map((screen) => ({
+        screenId: screen.id,
+        transition: normalizeStudioTransition(screen.screen_settings_json?.transition),
+      }));
+      const result = await updateStudioScreenTransitions(
+        selectedScreen.session_id,
+        screenList.session_revision_no,
+        screenList.screens.map((screen) => screen.id),
+        normalized,
       );
-      const savedScreens: StudioScreen[] = [];
-      let sessionRevisionNo = screenList.session_revision_no;
-      for (const screen of sourceScreens) {
-        const saved = await updateStudioScreen(screen.id, {
-          revision_no: latestScreenRevision(screen),
-          title: screen.title,
-          layout_id: screen.layout_id,
-          elements: screen.elements,
-          tags: screen.tags,
-          screen_settings: {
-            ...(screen.screen_settings_json ?? {}),
-            transition,
-          },
-        });
-        rememberScreenRevision(saved);
-        sessionRevisionNo = saved.session_revision_no;
-        savedScreens.push(saved);
-      }
-      setScreenList({ session_revision_no: sessionRevisionNo, screens: savedScreens });
-      const savedSelected = savedScreens.find((screen) => screen.id === selectedScreen.id) ?? null;
+      const savedById = new Map(result.screens.map((screen) => [screen.id, screen]));
+      const savedScreens = screenList.screens.map((screen) => savedById.get(screen.id) ?? screen);
+      savedScreens.forEach(rememberScreenRevision);
+      setScreenList({ session_revision_no: result.session_revision_no, screens: savedScreens });
+      const savedSelected = savedById.get(selectedScreen.id) ?? null;
       setSelectedScreen(savedSelected);
       selectedScreenRef.current = savedSelected;
+      setElementPast((past) => {
+        const snapshot = { ...screenHistorySnapshot(selectedScreen), batchTransitions: before };
+        const nextPast = [...past.slice(-99), snapshot];
+        elementHistoryByScreenRef.current.set(selectedScreen.id, { past: nextPast, future: [] });
+        return nextPast;
+      });
+      setElementFuture([]);
       setHasUnsavedChanges(false);
       setSaveStatus('saved');
-      toast.success(`Transition applied to all ${savedScreens.length} Screens.`);
+      toast.success(`Transition applied atomically to all ${savedScreens.length} Screens.`);
       void loadWorkflow();
     } catch (error) {
       setSaveStatus('error');
@@ -1882,6 +2017,138 @@ export default function TeachingStudioPage() {
     } finally {
       saveInFlightRef.current = false;
       setSavingScreen(false);
+    }
+  };
+
+  const applyTransitionToSelectedScreens = async (transition: Record<string, unknown>) => {
+    if (!selectedScreen || editorReadOnly || saveInFlightRef.current || selectedScreenIds.length < 2) return;
+    if (hasUnsavedChanges && !(await saveDraftRef.current('manual'))) return;
+    saveInFlightRef.current = true;
+    setSavingScreen(true);
+    setSaveStatus('saving');
+    try {
+      const normalized = normalizeStudioTransition(transition);
+      const targets = screenList.screens.filter((screen) => selectedScreenIds.includes(screen.id));
+      const before = targets.map((screen) => ({
+        screenId: screen.id,
+        transition: normalizeStudioTransition(screen.screen_settings_json?.transition),
+      }));
+      const result = await updateStudioScreenTransitions(
+        selectedScreen.session_id,
+        screenList.session_revision_no,
+        targets.map((screen) => screen.id),
+        normalized,
+      );
+      const savedById = new Map(result.screens.map((screen) => [screen.id, screen]));
+      const savedScreens = screenList.screens.map((screen) => savedById.get(screen.id) ?? screen);
+      savedScreens.forEach(rememberScreenRevision);
+      setScreenList({ session_revision_no: result.session_revision_no, screens: savedScreens });
+      const savedSelected = savedById.get(selectedScreen.id) ?? selectedScreen;
+      setSelectedScreen(savedSelected);
+      selectedScreenRef.current = savedSelected;
+      setElementPast((past) => {
+        const snapshot = { ...screenHistorySnapshot(selectedScreen), batchTransitions: before };
+        const nextPast = [...past.slice(-99), snapshot];
+        elementHistoryByScreenRef.current.set(selectedScreen.id, { past: nextPast, future: [] });
+        return nextPast;
+      });
+      setElementFuture([]);
+      setHasUnsavedChanges(false);
+      setSaveStatus('saved');
+      toast.success(`Transition applied to ${targets.length} selected Screens.`);
+    } catch (requestError) {
+      setSaveStatus('error');
+      toast.error(getStudioErrorMessage(requestError));
+    } finally {
+      saveInFlightRef.current = false;
+      setSavingScreen(false);
+    }
+  };
+
+  const toggleScreenHidden = async (screen: StudioScreen) => {
+    if (editorReadOnly || saveInFlightRef.current) return;
+    if (screen.id === selectedScreen?.id && hasUnsavedChanges && !(await saveDraftRef.current('manual'))) return;
+    try {
+      const saved = await updateStudioScreen(screen.id, {
+        revision_no: latestScreenRevision(screen),
+        title: screen.title,
+        layout_id: screen.layout_id,
+        elements: screen.elements,
+        tags: screen.tags,
+        screen_settings: { ...(screen.screen_settings_json ?? {}), hidden: screen.screen_settings_json?.hidden !== true },
+      });
+      rememberScreenRevision(saved);
+      setScreenList((current) => ({
+        session_revision_no: saved.session_revision_no,
+        screens: current.screens.map((candidate) => candidate.id === saved.id ? saved : candidate),
+      }));
+      if (selectedScreen?.id === saved.id) setSelectedScreen(saved);
+      toast.success(saved.screen_settings_json?.hidden ? 'Screen hidden from normal Slide Show navigation.' : 'Screen restored to Slide Show navigation.');
+    } catch (requestError) {
+      toast.error(getStudioErrorMessage(requestError));
+    }
+  };
+
+  const uploadTransitionSound = async (file: File): Promise<StudioTransitionCustomSound> => {
+    try {
+      if (!file.type.startsWith('audio/')) throw new Error('Choose an audio file for the transition sound.');
+      const resource = await createStudioResource({
+        name: file.name.replace(/\.[^.]+$/, '') || 'Custom transition sound',
+        description: 'Custom transition sound uploaded from Teaching Studio.',
+        resourceType: 'audio',
+        file,
+        metadataJson: { usage: 'transition_sound' },
+      });
+      if (!resource.latest_version?.id) throw new Error('The transition sound was uploaded without a usable version.');
+      toast.success(`${resource.name} is ready as a transition sound.`);
+      return {
+        resourceId: resource.id,
+        resourceVersionId: resource.latest_version.id,
+        name: resource.name,
+        mimeType: resource.latest_version.mime_type || file.type || null,
+      };
+    } catch (requestError) {
+      toast.error(getStudioErrorMessage(requestError));
+      throw requestError;
+    }
+  };
+
+  const previewScreenTransition = async (transition: Record<string, unknown>) => {
+    const normalized = normalizeStudioTransition(transition);
+    let customUrl: string | null = null;
+    if (normalized.sound === 'custom' && normalized.customSound?.resourceVersionId) {
+      try {
+        customUrl = (await getStudioResourcePreview(normalized.customSound.resourceVersionId)).url;
+      } catch (requestError) {
+        toast.error(getStudioErrorMessage(requestError));
+      }
+    }
+    replayStudioTransition(
+      document.querySelector<HTMLElement>('[data-testid=slide-transition-layer]'),
+      normalized,
+      { customUrl },
+    );
+  };
+
+  const exportSessionPowerPoint = async () => {
+    if (!sessionId) return;
+    const loadingToast = toast.loading('Preparing PowerPoint export…');
+    try {
+      if (hasUnsavedChanges && !(await saveDraftRef.current('manual'))) return;
+      const exported = await exportPptx(sessionId);
+      const url = URL.createObjectURL(exported.blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = exported.fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success('PowerPoint exported with current transition settings.');
+    } catch (requestError) {
+      toast.error(getStudioErrorMessage(requestError));
+    } finally {
+      toast.dismiss(loadingToast);
     }
   };
 
@@ -2563,6 +2830,31 @@ export default function TeachingStudioPage() {
     updateElement({ ...element, content: { ...element.content, ...changes } });
   };
 
+  const changeSelectedElementsContent = (changes: Record<string, unknown>) => {
+    if (!selectedScreen || editorReadOnly || selectedElementIds.length === 0) return;
+    const selected = new Set(selectedElementIds);
+    const textFormattingKeys = new Set(['fontFamily', 'fontSize', 'color', 'bold', 'italic', 'underline', 'alignment', 'lineHeight', 'paragraphSpacingBefore', 'paragraphSpacingAfter']);
+    const textOnly = Object.keys(changes).some((key) => textFormattingKeys.has(key));
+    const textTypes = new Set(['title', 'text', 'question', 'response', 'steps', 'workspace', 'footer', 'options', 'data', 'shape']);
+    commitElements(selectedScreen.elements.map((element) => selected.has(element.id) && (!textOnly || textTypes.has(element.type))
+      ? { ...element, content: { ...element.content, ...changes } }
+      : element));
+    setSelectedElementIds(selectedElementIds);
+    setSelectedElementId(selectedElementIds.at(-1) ?? null);
+  };
+
+  const formatSelectedTextBoxes = (command: StudioTextCommand) => {
+    if (!selectedScreen || editorReadOnly || selectedElementIds.length < 2) return;
+    const ids = new Set(selectedElementIds);
+    const toggleValue = command.type === 'format'
+      ? selectedScreen.elements.some((element) => ids.has(element.id) && element.content[command.command] !== true)
+      : undefined;
+    const elements = selectedScreen.elements.map((element) => ids.has(element.id)
+      ? applyStudioTextBoxCommand(element, command, toggleValue)
+      : element);
+    if (elements.some((element, index) => element !== selectedScreen.elements[index])) commitElements(elements);
+  };
+
   const changeElementBounds = (
     elementId: string,
     bounds: { x: number; y: number; width: number; height: number },
@@ -2674,11 +2966,14 @@ export default function TeachingStudioPage() {
 
   const removeElement = (elementId: string) => {
     if (!selectedScreen) return;
+    const ids = selectedElementIds.length > 1 && selectedElementIds.includes(elementId)
+      ? new Set(selectedElementIds)
+      : new Set([elementId]);
     commitElements(
-      selectedScreen.elements.filter((element) => element.id !== elementId),
+      selectedScreen.elements.filter((element) => !ids.has(element.id)),
       null,
     );
-    toast.success('Element removed. AutoSave will store the updated draft.');
+    toast.success(`${ids.size === 1 ? 'Element' : `${ids.size} elements`} removed. AutoSave will store the updated draft.`);
   };
 
   const duplicateElement = (elementId: string) => {
@@ -4453,28 +4748,65 @@ export default function TeachingStudioPage() {
     );
   };
 
-  const undoElementChange = () => {
-    if (!selectedScreen || elementPast.length === 0) return;
-    const previous = elementPast[elementPast.length - 1];
-    setElementPast((past) => past.slice(0, -1));
-    setElementFuture((future) => [selectedScreen.elements, ...future]);
-    setSelectedScreen({ ...selectedScreen, elements: previous });
-    setSelectedElementId(null);
-    // Undo changes the current draft even when AutoSave already persisted the
-    // newer state, so the restored state must itself be saved.
+  const applyHistorySnapshot = async (snapshot: ScreenHistorySnapshot, direction: 'undo' | 'redo') => {
+    if (!selectedScreen) return null;
+    if (snapshot.batchTransitions?.length) {
+      const targetIds = new Set(snapshot.batchTransitions.map((entry) => entry.screenId));
+      const currentBatch = screenList.screens
+        .filter((screen) => targetIds.has(screen.id))
+        .map((screen) => ({
+          screenId: screen.id,
+          transition: normalizeStudioTransition(screen.screen_settings_json?.transition),
+        }));
+      const result = await restoreStudioScreenTransitions(
+        selectedScreen.session_id,
+        screenList.session_revision_no,
+        snapshot.batchTransitions.map((entry) => ({ screen_id: entry.screenId, transition: entry.transition })),
+      );
+      const restoredById = new Map(result.screens.map((screen) => [screen.id, screen]));
+      const restoredScreens = screenList.screens.map((screen) => restoredById.get(screen.id) ?? screen);
+      restoredScreens.forEach(rememberScreenRevision);
+      setScreenList({ session_revision_no: result.session_revision_no, screens: restoredScreens });
+      const restoredSelected = restoredById.get(selectedScreen.id) ?? selectedScreen;
+      setSelectedScreen(restoredSelected);
+      selectedScreenRef.current = restoredSelected;
+      setHasUnsavedChanges(false);
+      setSaveStatus('saved');
+      toast.success(`${direction === 'undo' ? 'Undid' : 'Redid'} Apply To All.`);
+      return { ...screenHistorySnapshot(selectedScreen), batchTransitions: currentBatch };
+    }
+    const restored = { ...selectedScreen, elements: snapshot.elements, screen_settings_json: snapshot.settings };
+    setSelectedScreen(restored);
+    selectedScreenRef.current = restored;
     setHasUnsavedChanges(true);
     setSaveStatus('pending');
+    return screenHistorySnapshot(selectedScreen);
   };
 
-  const redoElementChange = () => {
+  const undoElementChange = async () => {
+    if (!selectedScreen || elementPast.length === 0) return;
+    const previous = elementPast[elementPast.length - 1];
+    const nextPast = elementPast.slice(0, -1);
+    const current = await applyHistorySnapshot(previous, 'undo');
+    if (!current) return;
+    const nextFuture = [current, ...elementFuture];
+    elementHistoryByScreenRef.current.set(selectedScreen.id, { past: nextPast, future: nextFuture });
+    setElementPast(nextPast);
+    setElementFuture(nextFuture);
+    setSelectedElementId(null);
+  };
+
+  const redoElementChange = async () => {
     if (!selectedScreen || elementFuture.length === 0) return;
     const next = elementFuture[0];
-    setElementFuture((future) => future.slice(1));
-    setElementPast((past) => [...past, selectedScreen.elements]);
-    setSelectedScreen({ ...selectedScreen, elements: next });
+    const nextFuture = elementFuture.slice(1);
+    const current = await applyHistorySnapshot(next, 'redo');
+    if (!current) return;
+    const nextPast = [...elementPast, current];
+    elementHistoryByScreenRef.current.set(selectedScreen.id, { past: nextPast, future: nextFuture });
+    setElementFuture(nextFuture);
+    setElementPast(nextPast);
     setSelectedElementId(null);
-    setHasUnsavedChanges(true);
-    setSaveStatus('pending');
   };
 
   const saveScreenDraft = async (source: 'autosave' | 'manual' | 'navigation' = 'manual') => {
@@ -4590,6 +4922,50 @@ export default function TeachingStudioPage() {
           selectedElementId,
         )
       : [];
+
+  const duplicateSelectionOrScreen = () => {
+    if (!selectedScreen || editorReadOnly) return;
+    const sources = selectedElementsForClipboard();
+    if (!sources.length) {
+      void duplicateSelectedScreen();
+      return;
+    }
+    if (sources.length === 1) {
+      duplicateElement(sources[0].id);
+      return;
+    }
+    if (selectedScreen.layout_id && sources.some((source) => source.type !== 'math' && source.type !== 'shape')) {
+      toast.error('This layout only allows math and shape elements to be duplicated.');
+      return;
+    }
+    const groupIds = new Map<string, string>();
+    const duplicates = sources.map((source) => {
+      const token = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const id = `element-${token}`;
+      const width = Number(source.position.width) || 400;
+      const height = Number(source.position.height) || 240;
+      const sourceGroupId = typeof source.position.groupId === 'string' ? source.position.groupId : '';
+      if (sourceGroupId && !groupIds.has(sourceGroupId)) groupIds.set(sourceGroupId, `group-${token}`);
+      return {
+        ...source,
+        id,
+        slotId: `free-${id}`,
+        content: { ...source.content },
+        position: {
+          ...source.position,
+          x: Math.min((Number(source.position.x) || 0) + 40, 1920 - width),
+          y: Math.min((Number(source.position.y) || 0) + 40, 1080 - height),
+          ...(sourceGroupId ? { groupId: groupIds.get(sourceGroupId) } : {}),
+        },
+        resource: source.resource
+          ? { ...source.resource, usage: { ...source.resource.usage, slot_id: `free-${id}` } }
+          : undefined,
+      } satisfies StudioElement;
+    });
+    commitElements([...selectedScreen.elements, ...duplicates], duplicates.at(-1)?.id ?? null);
+    setSelectedElementIds(duplicates.map((element) => element.id));
+    toast.success(`${duplicates.length} elements duplicated.`);
+  };
 
   const selectedCharacterFormat = () => {
     const selection = window.getSelection();
@@ -5055,9 +5431,9 @@ export default function TeachingStudioPage() {
         else if (key === 'v' && selectedScreen && !editorReadOnly) {
           if (editorClipboard.length) pasteClipboard('source-formatting');
           else void pasteFromSystemClipboard();
-        } else if (key === 'd' && selected && !editorReadOnly) duplicateElement(selected.id);
-        else if (key === 'g' && selectedElementIds.length > 1 && !editorReadOnly)
-          groupSelectedElements();
+        }
+        else if (key === 'd' && !editorReadOnly) duplicateSelectionOrScreen();
+        else if (key === 'g' && selectedElementIds.length > 1 && !editorReadOnly) groupSelectedElements();
         else if (key === 'u' && selectedHasGroup && !editorReadOnly) ungroupSelectedElements();
         else if (key === 'z' && !editorReadOnly) undoElementChange();
         else if (key === 'y' && !editorReadOnly) redoElementChange();
@@ -5110,6 +5486,12 @@ export default function TeachingStudioPage() {
         return;
       }
       if (key === 'escape') {
+        if (shapePointTarget) {
+          event.preventDefault();
+          event.stopPropagation();
+          setShapePointTarget(null);
+          return;
+        }
         if (formatPainter) {
           setFormatPainter(null);
           formatPainterAppliedTargetRef.current = null;
@@ -5160,9 +5542,9 @@ export default function TeachingStudioPage() {
       }
       // Copy, cut and paste are handled by ClipboardEvent so the operating-system
       // clipboard remains interoperable with PowerPoint, Word and browsers.
-      if (modifier && key === 'd' && selected) {
+      if (modifier && key === 'd' && selectedScreen) {
         event.preventDefault();
-        duplicateElement(selected.id);
+        duplicateSelectionOrScreen();
         return;
       }
       if (modifier && key === 'z') {
@@ -5311,6 +5693,7 @@ export default function TeachingStudioPage() {
     selectedElementIds,
     selectedHasGroup,
     selectedScreen,
+    shapePointTarget,
   ]);
 
   useEffect(() => {
@@ -5406,17 +5789,20 @@ export default function TeachingStudioPage() {
         setPanel('elements');
         toast.success('Layout removed. Existing elements are preserved as freeform content.');
       } else {
+        const deletedIndex = screenList.screens.findIndex((screen) => screen.id === selectedScreen.id);
+        const adjacent = screenList.screens[deletedIndex - 1] ?? screenList.screens[deletedIndex + 1] ?? null;
         const deleted = await deleteStudioScreen(selectedScreen.id);
         const remaining = screenList.screens.filter((screen) => screen.id !== selectedScreen.id);
         setScreenList({ session_revision_no: deleted.session_revision_no, screens: remaining });
-        await reloadScreenScripts();
-        setSelectedScreen(null);
+        setSelectedScreen(adjacent);
+        setSelectedElementIds([]);
         setSelectedElementId(null);
         setElementPast([]);
         setElementFuture([]);
         setHasUnsavedChanges(false);
-        if (remaining[0]) setSearchParams({ screen: String(remaining[0].id) });
-        else setSearchParams({});
+        if (adjacent) setSearchParams({ screen: String(adjacent.id) }, { replace: true });
+        else setSearchParams({}, { replace: true });
+        await reloadScreenScripts();
         toast.success('Screen deleted successfully.');
       }
       setScreenAction(null);
@@ -5628,8 +6014,14 @@ export default function TeachingStudioPage() {
   const setContextualFillColor = (color: string) => {
     if (!selectedScreen || editorReadOnly) return;
     if (selectedElement) {
-      const key = selectedElement.type === 'shape' ? 'fill' : 'backgroundColor';
-      updateElement({ ...selectedElement, content: { ...selectedElement.content, [key]: color } });
+      const ids = selectedElementIds.length > 1 ? new Set(selectedElementIds) : new Set([selectedElement.id]);
+      commitElements(selectedScreen.elements.map((element) => {
+        if (!ids.has(element.id)) return element;
+        const key = element.type === 'shape' ? 'fill' : 'backgroundColor';
+        return { ...element, content: { ...element.content, [key]: color } };
+      }));
+      setSelectedElementIds([...ids]);
+      setSelectedElementId(selectedElement.id);
       return;
     }
     setSelectedScreen({
@@ -5652,9 +6044,29 @@ export default function TeachingStudioPage() {
     });
     setHasUnsavedChanges(true);
   };
+  const contextualBackgroundImage = selectedElement && (selectedElement.type === 'shape' || selectedElement.type === 'text')
+    ? selectedElement.content.backgroundImage as StudioBackgroundImageFill | null | undefined
+    : selectedScreen?.screen_settings_json?.backgroundImage;
+  const setContextualBackgroundImage = (backgroundImage: StudioBackgroundImageFill | null) => {
+    if (!selectedScreen || editorReadOnly) return;
+    if (selectedElement && (selectedElement.type === 'shape' || selectedElement.type === 'text')) {
+      const ids = selectedElementIds.length > 1 ? new Set(selectedElementIds) : new Set([selectedElement.id]);
+      commitElements(selectedScreen.elements.map((element) => ids.has(element.id) && (element.type === 'shape' || element.type === 'text')
+        ? { ...element, content: { ...element.content, backgroundImage } }
+        : element));
+      setSelectedElementIds([...ids]);
+      setSelectedElementId(selectedElement.id);
+      return;
+    }
+    setSelectedScreen({
+      ...selectedScreen,
+      screen_settings_json: { ...(selectedScreen.screen_settings_json ?? {}), backgroundImage },
+    });
+    setHasUnsavedChanges(true);
+  };
   const chooseRibbonShape = (kind: string) => {
     if (selectedElement?.type === 'shape' || selectedElement?.type === 'text') {
-      updateElement({ ...selectedElement, content: { ...selectedElement.content, kind } });
+      changeElementContent(selectedElement.id, { kind, customPath: undefined });
       return;
     }
     addShapeElement(kind);
@@ -6336,6 +6748,7 @@ export default function TeachingStudioPage() {
                 canPaste={!editorReadOnly && Boolean(selectedScreen) && !externalPasteBusy}
                 canCopy={!editorReadOnly && Boolean(selectedElementIds.length || selectedElement)}
                 canCut={!editorReadOnly && Boolean(selectedElementIds.length || selectedElement)}
+                canDuplicate={!editorReadOnly && Boolean(selectedScreen) && !creating}
                 formatPainterActive={Boolean(formatPainter)}
                 formatPainterLocked={formatPainter?.persistent === true}
                 availablePasteModes={
@@ -6345,6 +6758,7 @@ export default function TeachingStudioPage() {
                 }
                 onPaste={pasteClipboard}
                 onCopy={copySelectedElements}
+                onDuplicate={duplicateSelectionOrScreen}
                 onCut={cutSelectedElements}
                 onFormatPainter={toggleFormatPainter}
               />
@@ -6474,6 +6888,14 @@ export default function TeachingStudioPage() {
             id: 'selection',
             label: 'Selection',
             commands: [
+              {
+                id: 'delete-elements-home',
+                label: 'Delete Elements',
+                icon: <Trash2 size={17} />,
+                danger: true,
+                disabled: editorReadOnly || !selectedElement,
+                onExecute: () => selectedElement && removeElement(selectedElement.id),
+              },
               {
                 id: 'open-layers',
                 label: 'Layers',
@@ -6739,11 +7161,7 @@ export default function TeachingStudioPage() {
                 icon: <Trash2 size={17} />,
                 danger: true,
                 disabled: editorReadOnly || !selectedGapBridge,
-                onExecute: () => {
-                  setPanel('gap-bridges');
-                  setRightPanelOpen(true);
-                  setGapBridgeCommand({ action: 'delete', token: Date.now() });
-                },
+                onExecute: openGapBridgeDelete,
               },
             ],
           },
@@ -7581,36 +7999,24 @@ export default function TeachingStudioPage() {
               />
             ),
           },
-          {
-            id: 'screen-background',
-            label: 'Background',
-            content: (
-              <StudioColourMenu
-                label="Screen background colour"
-                noColourLabel="No Fill"
-                value={String(selectedScreen?.screen_settings_json?.backgroundColor || '#f9fcff')}
-                disabled={editorReadOnly || !selectedScreen}
-                onChange={setScreenBackgroundColor}
-              />
-            ),
-          },
+          { id: 'screen-background', label: selectedElement && (selectedElement.type === 'shape' || selectedElement.type === 'text') ? 'Selected Element Background' : 'Screen Background', content: <div className="flex items-center gap-1 px-1"><StudioColourMenu label={selectedElement ? 'Element background colour' : 'Screen background colour'} noColourLabel="No Fill" value={selectedElement ? contextualFillColor : String(selectedScreen?.screen_settings_json?.backgroundColor || '#f9fcff')} disabled={editorReadOnly || !selectedScreen} onChange={selectedElement ? setContextualFillColor : setScreenBackgroundColor} /><StudioBackgroundImageMenu targetKey={JSON.stringify([selectedScreen?.id, selectedElement?.id, selectedElementIds])} label={selectedElement ? 'Element background image' : 'Screen background image'} value={contextualBackgroundImage && typeof contextualBackgroundImage === 'object' ? contextualBackgroundImage as StudioBackgroundImageFill : null} disabled={editorReadOnly || !selectedScreen || Boolean(selectedElement && !['shape', 'text'].includes(selectedElement.type))} onChange={setContextualBackgroundImage} /></div> },
         ];
       case 'transitions':
         return [
-          {
-            id: 'transition-controls',
-            label: 'Transition to This Screen',
-            fitAvailableSpace: true,
-            content: (
-              <StudioTransitionRibbon
-                settings={selectedScreen?.screen_settings_json ?? null}
-                disabled={editorReadOnly || !selectedScreen}
-                screenCount={screenList.screens.length}
-                onChange={setScreenTransition}
-                onApplyToAll={applyTransitionToAllScreens}
-              />
-            ),
-          },
+          { id: 'transition-controls', label: 'Transition to This Screen', fitAvailableSpace: true, content: (
+            <StudioTransitionRibbon
+              settings={selectedScreen?.screen_settings_json ?? null}
+              disabled={editorReadOnly || !selectedScreen}
+              screenCount={screenList.screens.length}
+              onChange={selectedScreenIds.length > 1
+                ? (transition) => { void applyTransitionToSelectedScreens(transition); }
+                : setScreenTransition}
+              onApplyToAll={applyTransitionToAllScreens}
+              onUploadCustomSound={uploadTransitionSound}
+              onPreview={previewScreenTransition}
+              onExportPowerPoint={exportSessionPowerPoint}
+            />
+          ) },
         ];
       case 'animations':
         return [
@@ -8181,14 +8587,25 @@ export default function TeachingStudioPage() {
         return [
           {
             id: 'shape-insert',
-            label: 'Shapes & Text',
+            label: 'Edit Shape',
             content: (
-              <ShapeGalleryDropdown
-                groups={STUDIO_SHAPE_GROUPS}
-                selectedKind={String(selectedElement?.content.kind || 'rectangle')}
-                disabled={!selectedElement || editorReadOnly}
-                onChange={chooseRibbonShape}
-              />
+              <>
+                <ShapeGalleryDropdown
+                  groups={STUDIO_SHAPE_GROUPS}
+                  selectedKind={String(selectedElement?.content.kind || 'rectangle')}
+                  disabled={!selectedElement || editorReadOnly}
+                  onChange={chooseRibbonShape}
+                />
+                <button
+                  type="button"
+                  aria-pressed={Boolean(selectedElement && shapePointTarget === selectedElement.id)}
+                  disabled={!selectedElement || editorReadOnly}
+                  onClick={() => selectedElement && setShapePointTarget((current) => current === selectedElement.id ? null : selectedElement.id)}
+                  className={`h-8 whitespace-nowrap rounded px-2 text-[10px] font-semibold hover:bg-blue-50 disabled:opacity-40 ${selectedElement && shapePointTarget === selectedElement.id ? 'bg-blue-100 text-blue-900 ring-1 ring-blue-500' : ''}`}
+                >
+                  Edit Points
+                </button>
+              </>
             ),
           },
           {
@@ -10068,7 +10485,8 @@ export default function TeachingStudioPage() {
                         (candidate) => candidate.id === screenId,
                       );
                       if (!screen) return null;
-                      const selected = selectedScreenId === screenId;
+                      const selected = selectedScreenIds.includes(screenId);
+                      const active = selectedScreenId === screenId;
                       const childBridges = (gapBridgesBySource[screenId] || []).filter(
                         (bridge) => bridge.target_kind === 'child',
                       );
@@ -10078,14 +10496,27 @@ export default function TeachingStudioPage() {
                             data-reorder-screen-id={screenId}
                             className={`flex items-stretch gap-1 rounded-lg border p-1 transition ${draggingScreenId === screenId ? 'border-blue-700 bg-blue-100 opacity-70' : selected ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white hover:border-blue-300'}`}
                           >
+                            <label className="flex w-5 shrink-0 items-start justify-center pt-1" title={active ? 'The active Screen remains selected' : 'Select Screen for batch transition editing'}>
+                              <input
+                                type="checkbox"
+                                checked={selected}
+                                disabled={active}
+                                onChange={(event) => setSelectedScreenIds((current) => event.target.checked ? [...new Set([...current, screenId])] : current.filter((id) => id !== screenId))}
+                                aria-label={`Select Screen ${index + 1}`}
+                              />
+                            </label>
                             <button
                               type="button"
-                              onClick={() => void selectScreen(screenId)}
+                              onClick={() => {
+                                setSelectedScreenIds((current) => current.includes(screenId) ? current : [screenId]);
+                                void selectScreen(screenId);
+                              }}
                               className="min-w-0 flex-1 text-left"
-                              aria-current={selected ? 'page' : undefined}
+                              aria-current={active ? 'page' : undefined}
                             >
-                              <span className="mb-1 block text-[10px] font-bold uppercase text-slate-500">
-                                Screen {index + 1}
+                              <span className="mb-1 flex items-center justify-between text-[10px] font-bold uppercase text-slate-500">
+                                <span>Screen {index + 1}</span>
+                                {screen.screen_settings_json?.hidden === true ? <span className="text-amber-700">Hidden</span> : null}
                               </span>
                               <span className="grid aspect-video w-full place-items-center overflow-hidden rounded border border-slate-200 bg-gradient-to-br from-white to-slate-100 px-2 text-center text-xs font-semibold text-slate-700 shadow-sm">
                                 <span>
@@ -10096,6 +10527,17 @@ export default function TeachingStudioPage() {
                                 </span>
                               </span>
                             </button>
+                            {!editorReadOnly && (
+                              <button
+                                type="button"
+                                title={screen.screen_settings_json?.hidden === true ? 'Show Screen in Slide Show' : 'Hide Screen from normal Slide Show'}
+                                aria-label={screen.screen_settings_json?.hidden === true ? `Show Screen ${index + 1}` : `Hide Screen ${index + 1}`}
+                                onClick={() => void toggleScreenHidden(screen)}
+                                className="flex w-8 items-center justify-center rounded text-slate-500 hover:bg-slate-100"
+                              >
+                                {screen.screen_settings_json?.hidden === true ? <EyeOff size={16} /> : <Eye size={16} />}
+                              </button>
+                            )}
                             {!editorReadOnly && (
                               <button
                                 type="button"
@@ -10227,6 +10669,11 @@ export default function TeachingStudioPage() {
                 onChangeElementBounds={editorReadOnly ? undefined : changeElementBounds}
                 onChangeElementRotation={editorReadOnly ? undefined : changeElementRotation}
                 onChangeElementContent={editorReadOnly ? undefined : changeElementContent}
+                shapePointEditElementId={shapePointTarget}
+                onCommitShapePoints={editorReadOnly ? undefined : (elementId, customPath) => changeElementContent(elementId, { kind: 'custom-geometry', customPath })}
+                onExitShapePointEdit={() => setShapePointTarget(null)}
+                onChangeSelectedElementsContent={editorReadOnly ? undefined : changeSelectedElementsContent}
+                onFormatSelectedTextBoxes={editorReadOnly ? undefined : formatSelectedTextBoxes}
                 onTextCaretChange={(elementId, offset) => {
                   inlineEquationCaretRef.current = { elementId, offset };
                   const controlWindow = window as Window & {
@@ -10953,6 +11400,42 @@ export default function TeachingStudioPage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+      {gapBridgeDelete && (
+        <div
+          className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-950/70 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm Gap Bridge deletion"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <h2 className="text-lg font-semibold text-slate-900">Delete this Gap Bridge?</h2>
+            <p className="mt-2 text-sm text-slate-600">
+              <strong>{gapBridgeDelete.bridge.name}</strong>{' '}
+              {gapBridgeDelete.bridge.target_kind === 'child'
+                ? 'and its child Screen draft will be permanently deleted. This action cannot be undone.'
+                : 'will be removed from this Screen. The published target Screen will not be deleted.'}
+            </p>
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={deletingGapBridge}
+                onClick={() => setGapBridgeDelete(null)}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingGapBridge}
+                onClick={() => void confirmGapBridgeDelete()}
+                className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50"
+              >
+                {deletingGapBridge ? 'Deleting…' : 'Delete Gap Bridge'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
       {screenAction && selectedScreen && (
