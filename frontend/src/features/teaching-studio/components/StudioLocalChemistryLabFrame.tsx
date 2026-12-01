@@ -2,13 +2,12 @@ import { useEffect, useMemo } from 'react';
 import { FlaskConical } from 'lucide-react';
 import { buildChemistryLabHtml } from './chemistryLabExport';
 import { validateChemistryLabProject } from './chemistryLabModel';
-import { injectStudioSimulationNavigationBridge } from './studioSimulationNavigationBridge';
 
 export default function StudioLocalChemistryLabFrame({ project, title, interactive = true, className = '', onReady }: { project: unknown; title?: string; interactive?: boolean; className?: string; onReady?: () => void }) {
   const result = useMemo(() => {
     try {
       const validated = validateChemistryLabProject(project);
-      return { project: validated, html: injectStudioSimulationNavigationBridge(buildChemistryLabHtml(validated)), error: '' };
+      return { project: validated, html: buildChemistryLabHtml(validated), error: '' };
     } catch (error) {
       return { project: null, html: '', error: error instanceof Error ? error.message : 'Invalid Chemistry Lab project.' };
     }
