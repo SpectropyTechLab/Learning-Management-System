@@ -24,11 +24,13 @@ import {
   buildPresenterAnimationTimeline,
   CLICKER_SHORTCUT_GROUPS,
   clickerNavigationAction,
+  clickerNavigationActionFromInput,
   presenterDiagramVisibleNodes,
   presenterComponentBuildState,
   presenterElementPlaybackState,
   presenterMediaBookmarkCueIds,
   presenterTriggerCueIds,
+  selectActivePresenterMedia,
   type PresenterAnimationNavigation,
   type PresenterAnimationTimeline,
 } from './components/studioClickerRuntime';
@@ -66,6 +68,11 @@ const textFrom = (content: Record<string, unknown>) => {
 };
 
 type PresenterAnnotationTool = 'pointer' | 'laser' | 'pen' | 'highlighter' | 'eraser';
+
+type RuntimeNavigationState = {
+  canNext: boolean | null;
+  canPrevious: boolean | null;
+};
 
 type GapBridgeRun = {
   gapBridgeId: number;
@@ -607,11 +614,12 @@ export default function StudioSessionPlayerPage() {
   const enterScreenAtEndRef = useRef(false);
   const suppressAutoRuntimeRef = useRef(false);
   const previousFullScreenRef = useRef(false);
-  const advancePresenterRef = useRef<() => void>(() => undefined);
-  const retreatPresenterRef = useRef<() => void>(() => undefined);
+  const advancePresenterRef = useRef<(source?: 'local' | 'presenter-command') => void>(() => undefined);
+  const retreatPresenterRef = useRef<(source?: 'local' | 'presenter-command') => void>(() => undefined);
   const toggleFullScreenRef = useRef<() => void>(() => undefined);
   const screenIdRef = useRef<number | null>(null);
   const presenterChannelRef = useRef<BroadcastChannel | null>(null);
+  const audienceChannelRef = useRef<BroadcastChannel | null>(null);
   const presenterWindowRef = useRef<Window | null>(null);
   const presenterWindowWatchRef = useRef<number | null>(null);
   const presenterStateRef = useRef<PresenterSyncState | null>(null);
@@ -626,6 +634,10 @@ export default function StudioSessionPlayerPage() {
   const latestLiveAnnotationRef = useRef<AuthorDrawingStroke | null>(null);
   const pausedParentMediaRef = useRef<HTMLMediaElement[]>([]);
   const gapBridgeReturnFocusRef = useRef<HTMLElement | null>(null);
+  const activeMediaRef = useRef<HTMLMediaElement | null>(null);
+  const pendingSimulationDirectionRef = useRef<'next' | 'previous' | null>(null);
+  const bypassSimulationDirectionRef = useRef<'next' | 'previous' | null>(null);
+  const enterSimulationAtEndRef = useRef(false);
   const [release, setRelease] = useState<PublishedRelease | null>(() => initialPreviewRef.current?.release ?? null);
   const [screenId, setScreenId] = useState<number | null>(() => {
     const cached = initialPreviewRef.current;
@@ -664,6 +676,10 @@ export default function StudioSessionPlayerPage() {
   const [zoomRun, setZoomRun] = useState<null | { originScreenId: number; targetIds: number[]; index: number; returnToZoom: boolean }>(null);
   const [zoomHubRun, setZoomHubRun] = useState<null | { originScreenId: number; elementKeys: string[]; index: number }>(null);
   const [activeRuntimeElement, setActiveRuntimeElement] = useState<PublishedScreen['elements'][number] | null>(null);
+  const [activeRuntimeNavigation, setActiveRuntimeNavigation] = useState<RuntimeNavigationState>({
+    canNext: null,
+    canPrevious: null,
+  });
   const [shortcutGuideOpen, setShortcutGuideOpen] = useState(false);
   const [presenterMode, setPresenterMode] = useState(false);
   const [presenterData, setPresenterData] = useState<PublishedPresenterData | null>(null);
@@ -673,6 +689,10 @@ export default function StudioSessionPlayerPage() {
   const [gapBridgeLoading, setGapBridgeLoading] = useState(false);
   const [gapBridgeError, setGapBridgeError] = useState('');
   const [gapBridgeRun, setGapBridgeRun] = useState<GapBridgeRun | null>(null);
+
+  useEffect(() => {
+    setActiveRuntimeNavigation({ canNext: null, canPrevious: null });
+  }, [activeRuntimeElement?.element_key]);
 
   const presentationChannel = new URLSearchParams(window.location.search).get('channel');
   const audienceMode = new URLSearchParams(window.location.search).get('mode') === 'audience';
@@ -747,6 +767,12 @@ export default function StudioSessionPlayerPage() {
   const visibleScreens = useMemo(() => screens.filter((item) => !studioScreenIsHidden(item.screen_settings_json)), [screens]);
   const currentIndex = screens.findIndex((screen) => screen.screen_id === screenId);
   const screen = currentIndex >= 0 ? screens[currentIndex] : null;
+  const currentSimulationElement = useMemo(() => [...(screen?.elements ?? [])]
+    .filter((element) => element.position_json?.hidden !== true)
+    .sort((left, right) => left.display_order - right.display_order)
+    .find((element) => element.element_type === 'simulation'
+      || Boolean(element.resource_mapping && ['simulation', 'html', 'zip', 'scorm'].includes(element.resource_mapping.resource_type)))
+    ?? null, [screen]);
   const gapBridges = useMemo(() => [...(release?.manifest.gap_bridges || [])]
     .filter((bridge) => bridge.source_screen_id === screenId)
     .sort((left, right) => left.display_order - right.display_order || left.gap_bridge_id - right.gap_bridge_id), [release, screenId]);
@@ -757,6 +783,15 @@ export default function StudioSessionPlayerPage() {
   const nextVisibleScreen = currentIndex >= 0
     ? screens.slice(currentIndex + 1).find((item) => !studioScreenIsHidden(item.screen_settings_json)) ?? null
     : null;
+  const simulationCanNavigateNext = Boolean(currentSimulationElement && activeRuntimeNavigation.canNext !== false);
+  const simulationCanNavigatePrevious = Boolean(currentSimulationElement && activeRuntimeNavigation.canPrevious !== false);
+
+  useEffect(() => {
+    pendingSimulationDirectionRef.current = null;
+    bypassSimulationDirectionRef.current = null;
+    if (!currentSimulationElement?.element_key) enterSimulationAtEndRef.current = false;
+    setActiveRuntimeNavigation({ canNext: null, canPrevious: null });
+  }, [currentSimulationElement, screenId]);
   const preparedPreviewScreens = previewMode && currentIndex >= 0
     ? screens.filter((_, index) => Math.abs(index - currentIndex) <= 1)
     : [];
@@ -895,7 +930,6 @@ export default function StudioSessionPlayerPage() {
     const cueIds = presenterTriggerCueIds(animationTimeline, elementKey);
     if (!cueIds.length) return;
     setTriggeredAnimationCueIds((current) => new Set([...current, ...cueIds]));
-    setPlaybackCycle((current) => current + 1);
     const cue = animationTimeline.cues.find((candidate) => cueIds.includes(candidate.cueId));
     if (cue) void playStudioAnimationSound(cue.effect as StudioAnimationEffectDefinition).catch(() => undefined);
   };
@@ -904,7 +938,6 @@ export default function StudioSessionPlayerPage() {
     const cueIds = presenterMediaBookmarkCueIds(animationTimeline, elementKey, previousSeconds, currentSeconds);
     if (!cueIds.length) return;
     setTriggeredAnimationCueIds((current) => new Set([...current, ...cueIds]));
-    setPlaybackCycle((current) => current + 1);
     const cue = animationTimeline.cues.find((candidate) => cueIds.includes(candidate.cueId));
     if (cue) void playStudioAnimationSound(cue.effect as StudioAnimationEffectDefinition).catch(() => undefined);
   };
@@ -1107,17 +1140,55 @@ export default function StudioSessionPlayerPage() {
     };
   }, [gapBridgeRun]);
 
-  const advancePresenter = () => {
+  const currentSimulationFrame = () => {
+    const activeFrame = playerRef.current?.querySelector<HTMLIFrameElement>('[data-active-runtime] iframe');
+    if (activeFrame) return activeFrame;
+    if (!currentSimulationElement) return null;
+    const hosts = Array.from(playerRef.current?.querySelectorAll<HTMLElement>('[data-element-id]') ?? [])
+      .filter((candidate) => candidate.dataset.elementId === currentSimulationElement.element_key);
+    return hosts
+      .map((host) => host.querySelector<HTMLIFrameElement>('iframe'))
+      .find((frame): frame is HTMLIFrameElement => Boolean(frame)) ?? null;
+  };
+
+  const routeNavigationIntoCurrentSimulation = (direction: 'next' | 'previous') => {
+    if (!currentSimulationElement) return false;
+    if (bypassSimulationDirectionRef.current === direction) {
+      bypassSimulationDirectionRef.current = null;
+      return false;
+    }
+    const capability = direction === 'next'
+      ? activeRuntimeNavigation.canNext
+      : activeRuntimeNavigation.canPrevious;
+    if (capability === false) return false;
+    const frame = currentSimulationFrame();
+    if (!frame?.contentWindow) {
+      pendingSimulationDirectionRef.current = direction;
+      return true;
+    }
+    pendingSimulationDirectionRef.current = null;
+    frame.contentWindow.postMessage({
+      source: 'spectropy-player',
+      type: 'STUDIO_RUNTIME_COMMAND',
+      direction,
+    }, '*');
+    return true;
+  };
+
+  const advancePresenter = (source: 'local' | 'presenter-command' = 'local') => {
+    if (audienceMode && presentationChannel && source !== 'presenter-command') {
+      audienceChannelRef.current?.postMessage({ type: 'navigation-request', direction: 'next' });
+      return;
+    }
+    if (presenterMode && !audienceMode)
+      presenterChannelRef.current?.postMessage({ command: 'next' });
     setBlankMode(null);
     if (gapBridgeRun) {
       closeGapBridge();
       return;
     }
-    if (activeRuntimeElement) {
-      const frame = playerRef.current?.querySelector<HTMLIFrameElement>('[data-active-runtime] iframe');
-      frame?.contentWindow?.postMessage({ source: 'spectropy-player', type: 'STUDIO_RUNTIME_COMMAND', direction: 'next' }, '*');
-      return;
-    }
+    if (routeNavigationIntoCurrentSimulation('next')) return;
+    if (activeRuntimeElement) setActiveRuntimeElement(null);
     if (document.fullscreenElement && document.fullscreenElement !== playerRef.current) {
       void document.exitFullscreen();
       return;
@@ -1188,17 +1259,20 @@ export default function StudioSessionPlayerPage() {
     return () => window.clearTimeout(timer);
   }, [activeRuntimeElement, animationStep, animationTimeline.maxStep, blankMode, discoveryItem, materialsOpen, screen]);
 
-  const retreatPresenter = () => {
+  const retreatPresenter = (source: 'local' | 'presenter-command' = 'local') => {
+    if (audienceMode && presentationChannel && source !== 'presenter-command') {
+      audienceChannelRef.current?.postMessage({ type: 'navigation-request', direction: 'previous' });
+      return;
+    }
+    if (presenterMode && !audienceMode)
+      presenterChannelRef.current?.postMessage({ command: 'previous' });
     setBlankMode(null);
     if (gapBridgeRun) {
       closeGapBridge();
       return;
     }
-    if (activeRuntimeElement) {
-      const frame = playerRef.current?.querySelector<HTMLIFrameElement>('[data-active-runtime] iframe');
-      frame?.contentWindow?.postMessage({ source: 'spectropy-player', type: 'STUDIO_RUNTIME_COMMAND', direction: 'previous' }, '*');
-      return;
-    }
+    if (routeNavigationIntoCurrentSimulation('previous')) return;
+    if (activeRuntimeElement) setActiveRuntimeElement(null);
     if (document.fullscreenElement && document.fullscreenElement !== playerRef.current) {
       void document.exitFullscreen();
       return;
@@ -1230,6 +1304,7 @@ export default function StudioSessionPlayerPage() {
       : null;
     if (previousScreen) {
       enterScreenAtEndRef.current = true;
+      enterSimulationAtEndRef.current = true;
       navigateToScreen(previousScreen.screen_id);
     }
   };
@@ -1238,6 +1313,7 @@ export default function StudioSessionPlayerPage() {
   useEffect(() => {
     if (!presentationChannel || typeof BroadcastChannel === 'undefined') return;
     const channel = new BroadcastChannel(presentationChannel);
+    audienceChannelRef.current = channel;
     channel.onmessage = (event: MessageEvent<{ command?: string; type?: string; state?: PresenterSyncState; screenId?: number | null; stroke?: AuthorDrawingStroke | null; point?: { x: number; y: number } | null }>) => {
       if (event.data?.type === 'live-annotation') {
         const line = audienceLiveInkRef.current;
@@ -1296,13 +1372,16 @@ export default function StudioSessionPlayerPage() {
         }
         return;
       }
-      if (event.data?.command === 'next') advancePresenterRef.current();
-      if (event.data?.command === 'previous') retreatPresenterRef.current();
+      if (event.data?.command === 'next') advancePresenterRef.current('presenter-command');
+      if (event.data?.command === 'previous') retreatPresenterRef.current('presenter-command');
       if (event.data?.command === 'fullscreen') toggleFullScreenRef.current();
       if (event.data?.command === 'close') window.close();
     };
     channel.postMessage({ type: 'ready' });
-    return () => channel.close();
+    return () => {
+      if (audienceChannelRef.current === channel) audienceChannelRef.current = null;
+      channel.close();
+    };
   }, [navigateToScreen, presentationChannel]);
 
   useEffect(() => {
@@ -1338,8 +1417,23 @@ export default function StudioSessionPlayerPage() {
 
   useEffect(() => {
     const receiveRuntimeClicker = (event: MessageEvent) => {
-      const data = event.data as { source?: string; type?: string; key?: string; point?: { x: number; y: number } | null } | null;
+      const data = event.data as {
+        source?: string;
+        type?: string;
+        key?: string;
+        code?: string;
+        direction?: 'next' | 'previous';
+        canNext?: boolean | null;
+        canPrevious?: boolean | null;
+        point?: { x: number; y: number } | null;
+      } | null;
       if (data?.source !== 'spectropy-runtime') return;
+      const sourceFrame = Array.from(playerRef.current?.querySelectorAll('iframe') ?? [])
+        .find((candidate) => candidate.contentWindow === event.source);
+      if (!sourceFrame) return;
+      const activeFrame = playerRef.current?.querySelector<HTMLIFrameElement>('[data-active-runtime] iframe');
+      const expectedFrame = activeFrame ?? currentSimulationFrame();
+      if (!expectedFrame || sourceFrame !== expectedFrame) return;
       if (data.type === 'STUDIO_RUNTIME_POINTER') {
         if (!presenterMode || annotationTool !== 'pointer') return;
         if (!data.point) {
@@ -1347,8 +1441,7 @@ export default function StudioSessionPlayerPage() {
           return;
         }
         const host = presenterSlideRef.current;
-        const frame = Array.from(playerRef.current?.querySelectorAll('iframe') ?? [])
-          .find((candidate) => candidate.contentWindow === event.source);
+        const frame = sourceFrame;
         if (!host || !frame) return;
         const surface = host.querySelector<HTMLElement>('[data-testid="slide-surface"]');
         if (!surface) return;
@@ -1360,13 +1453,71 @@ export default function StudioSessionPlayerPage() {
         return;
       }
       if (data.type === 'STUDIO_RUNTIME_COMPLETE') {
+        if (audienceMode && presentationChannel) return;
         if (document.fullscreenElement) void document.exitFullscreen();
         setActiveRuntimeElement(null);
+        setActiveRuntimeNavigation((current) => ({ ...current, canNext: false }));
+        return;
+      }
+      if (data.type === 'STUDIO_RUNTIME_READY' || data.type === 'STUDIO_RUNTIME_STATE') {
+        const navigationState = {
+          canNext: typeof data.canNext === 'boolean' ? data.canNext : null,
+          canPrevious: typeof data.canPrevious === 'boolean' ? data.canPrevious : null,
+        };
+        setActiveRuntimeNavigation(navigationState);
+        if (data.type === 'STUDIO_RUNTIME_READY' && enterSimulationAtEndRef.current) {
+          enterSimulationAtEndRef.current = false;
+          currentSimulationFrame()?.contentWindow?.postMessage({
+            source: 'spectropy-player',
+            type: 'STUDIO_RUNTIME_SEEK',
+            position: 'end',
+          }, '*');
+        }
+        if (data.type === 'STUDIO_RUNTIME_READY' && pendingSimulationDirectionRef.current) {
+          const pendingDirection = pendingSimulationDirectionRef.current;
+          pendingSimulationDirectionRef.current = null;
+          const canMove = pendingDirection === 'next'
+            ? navigationState.canNext
+            : navigationState.canPrevious;
+          if (canMove === false) {
+            bypassSimulationDirectionRef.current = pendingDirection;
+            window.requestAnimationFrame(() => {
+              if (pendingDirection === 'next') advancePresenterRef.current();
+              else retreatPresenterRef.current();
+            });
+          } else {
+            currentSimulationFrame()?.contentWindow?.postMessage({
+              source: 'spectropy-player',
+              type: 'STUDIO_RUNTIME_COMMAND',
+              direction: pendingDirection,
+            }, '*');
+          }
+        }
+        return;
+      }
+      if (data.type === 'STUDIO_RUNTIME_BOUNDARY') {
+        // The presenter copy is authoritative in a two-window presentation.
+        // Its matching runtime command advances the Screen and then publishes
+        // the new state. Letting the audience copy advance too can skip a
+        // Screen when both runtimes report the same boundary.
+        if (audienceMode && presentationChannel) return;
+        const direction = data.direction === 'previous' ? 'previous' : 'next';
+        bypassSimulationDirectionRef.current = direction;
+        setActiveRuntimeElement(null);
+        setActiveRuntimeNavigation((current) => ({
+          ...current,
+          [direction === 'next' ? 'canNext' : 'canPrevious']: false,
+        }));
+        window.requestAnimationFrame(() => {
+          if (direction === 'next') advancePresenterRef.current();
+          else retreatPresenterRef.current();
+        });
         return;
       }
       if (data.type !== 'STUDIO_CLICKER_INPUT') return;
-      if (['ArrowLeft', 'PageUp', 'Backspace'].includes(String(data.key))) retreatPresenter();
-      else if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(String(data.key))) advancePresenter();
+      const action = clickerNavigationActionFromInput(data);
+      if (action === 'previous') retreatPresenterRef.current();
+      else if (action === 'next') advancePresenterRef.current();
     };
     window.addEventListener('message', receiveRuntimeClicker);
     return () => window.removeEventListener('message', receiveRuntimeClicker);
@@ -1380,11 +1531,31 @@ export default function StudioSessionPlayerPage() {
   };
 
   const toggleMediaPlayback = () => {
-    const media = playerRef.current?.querySelector<HTMLMediaElement>('video, audio');
+    const available = Array.from(playerRef.current?.querySelectorAll<HTMLMediaElement>('video, audio') ?? []);
+    const media = selectActivePresenterMedia(available, activeMediaRef.current);
     if (!media) return;
+    activeMediaRef.current = media;
     if (media.paused) void media.play();
     else media.pause();
   };
+
+  useEffect(() => {
+    const player = playerRef.current;
+    if (!player) return;
+    const rememberMedia = (event: Event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      const media = target?.closest<HTMLMediaElement>('video, audio') ?? null;
+      if (media) activeMediaRef.current = media;
+    };
+    player.addEventListener('play', rememberMedia, true);
+    player.addEventListener('pointerdown', rememberMedia, true);
+    player.addEventListener('focusin', rememberMedia, true);
+    return () => {
+      player.removeEventListener('play', rememberMedia, true);
+      player.removeEventListener('pointerdown', rememberMedia, true);
+      player.removeEventListener('focusin', rememberMedia, true);
+    };
+  }, [screenId]);
 
   useEffect(() => {
     if (audienceMode) return;
@@ -1622,9 +1793,13 @@ export default function StudioSessionPlayerPage() {
     }
     presenterChannelRef.current = channel;
     presenterWindowRef.current = audience;
-    channel.onmessage = (event: MessageEvent<{ type?: string }>) => {
+    channel.onmessage = (event: MessageEvent<{ type?: string; direction?: 'next' | 'previous' }>) => {
       if (event.data?.type === 'ready' && presenterStateRef.current)
         channel.postMessage({ type: 'state', state: presenterStateRef.current });
+      if (event.data?.type === 'navigation-request') {
+        if (event.data.direction === 'previous') retreatPresenterRef.current();
+        else advancePresenterRef.current();
+      }
     };
     setAnnotationTool('pointer');
     setPresenterMode(true);
@@ -1680,8 +1855,8 @@ export default function StudioSessionPlayerPage() {
                   {gapBridges.length > 0 ? <button type="button" onClick={() => setGapBridgeMenuOpen((open) => !open)} className={`rounded-lg p-2 ${gapBridgeMenuOpen ? 'bg-cyan-600' : 'hover:bg-white/10'}`} title="Gap Bridge" aria-label="Gap Bridge" aria-expanded={gapBridgeMenuOpen}><Route size={18} /></button> : null}
                 </div>
                 <div className="flex items-center gap-2">
-                  <button type="button" disabled={animationStep <= 0 && !previousVisibleScreen} onClick={retreatPresenter} className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-white/25 px-3 text-sm font-semibold hover:bg-white/10 disabled:opacity-30"><ChevronLeft size={18} />Previous</button>
-                  <button type="button" disabled={animationStep >= animationTimeline.maxStep && !nextVisibleScreen} onClick={advancePresenter} className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-blue-600 px-4 text-sm font-bold hover:bg-blue-500 disabled:opacity-30">Next<ChevronRight size={18} /></button>
+                  <button type="button" disabled={!simulationCanNavigatePrevious && animationStep <= 0 && !previousVisibleScreen} onClick={retreatPresenter} className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-white/25 px-3 text-sm font-semibold hover:bg-white/10 disabled:opacity-30"><ChevronLeft size={18} />Previous</button>
+                  <button type="button" disabled={!simulationCanNavigateNext && animationStep >= animationTimeline.maxStep && !nextVisibleScreen} onClick={advancePresenter} className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-blue-600 px-4 text-sm font-bold hover:bg-blue-500 disabled:opacity-30">Next<ChevronRight size={18} /></button>
                 </div>
               </div>
             </section>
@@ -1913,7 +2088,7 @@ export default function StudioSessionPlayerPage() {
         {error && release && <p className="mx-4 mb-2 rounded-lg bg-red-950/70 px-3 py-2 text-sm text-red-100">{error}</p>}
         {activeRuntimeElement?.resource_mapping ? (
           <div data-active-runtime className="absolute inset-0 z-[90] flex flex-col bg-slate-950">
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/15 px-4 py-2 text-white"><div><p className="font-bold">{activeRuntimeElement.resource_mapping.name}</p><p className="text-xs text-slate-300">Clicker commands are forwarded into this activity. When it reports completion, the outer presentation continues.</p></div><button type="button" onClick={() => setActiveRuntimeElement(null)} className="rounded-lg border border-white/30 px-3 py-2 text-sm font-semibold">Finish activity and continue</button></div>
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/15 px-4 py-2 text-white"><div><p className="font-bold">{activeRuntimeElement.resource_mapping.name}</p><p className="text-xs text-slate-300">Clicker commands are forwarded into this activity. At its boundary the outer presentation resumes. For legacy activities, press the same direction three times quickly to exit.</p></div><button type="button" onClick={() => setActiveRuntimeElement(null)} className="rounded-lg border border-white/30 px-3 py-2 text-sm font-semibold">Finish activity and continue</button></div>
             <div className="min-h-0 flex-1"><PublishedResource releaseId={release?.id || 0} mapping={activeRuntimeElement.resource_mapping} previewMode={previewMode} /></div>
           </div>
         ) : null}
@@ -1925,7 +2100,7 @@ export default function StudioSessionPlayerPage() {
                 <button type="button" disabled={discoveryItem.type !== 'session' || discoveryIndex <= 0} onClick={() => setDiscoveryScreenId(discoveryScreens[discoveryIndex - 1]?.screen_id ?? null)} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 font-semibold disabled:opacity-30"><ChevronLeft size={18} />Previous</button>
               </div>
             ) : (
-                <button type="button" disabled={animationStep <= 0 && !previousVisibleScreen} onClick={retreatPresenter} className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold disabled:opacity-30">
+                <button type="button" disabled={!simulationCanNavigatePrevious && animationStep <= 0 && !previousVisibleScreen} onClick={retreatPresenter} className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold disabled:opacity-30">
                 <ChevronLeft size={16} />
                 Previous
               </button>
@@ -1942,7 +2117,7 @@ export default function StudioSessionPlayerPage() {
           </span>
           <div className="flex items-center gap-2">
             {isTrackedBranchUser ? <FloatingWhiteboards sessionId={sessionId} inlineLauncher /> : null}
-              <button type="button" disabled={discoveryItem ? discoveryItem.type !== 'session' || discoveryIndex < 0 || discoveryIndex >= discoveryScreens.length - 1 : animationStep >= animationTimeline.maxStep && !nextVisibleScreen} onClick={() => discoveryItem ? setDiscoveryScreenId(discoveryScreens[discoveryIndex + 1]?.screen_id ?? null) : advancePresenter()} className="inline-flex min-h-11 touch-manipulation items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold disabled:opacity-30 sm:gap-1.5">
+              <button type="button" disabled={discoveryItem ? discoveryItem.type !== 'session' || discoveryIndex < 0 || discoveryIndex >= discoveryScreens.length - 1 : !simulationCanNavigateNext && animationStep >= animationTimeline.maxStep && !nextVisibleScreen} onClick={() => discoveryItem ? setDiscoveryScreenId(discoveryScreens[discoveryIndex + 1]?.screen_id ?? null) : advancePresenter()} className="inline-flex min-h-11 touch-manipulation items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold disabled:opacity-30 sm:gap-1.5">
               Next
               <ChevronRight size={16} />
             </button>
@@ -1969,13 +2144,13 @@ export default function StudioSessionPlayerPage() {
             ) : null}
             <div className="absolute bottom-2 left-3 z-[100] flex items-center gap-1.5">
               {fullscreenControlsOpen ? <div className="flex items-center gap-1.5" role="toolbar" aria-label="Fullscreen presentation controls">
-                <button type="button" disabled={discoveryItem ? discoveryItem.type !== 'session' || discoveryIndex <= 0 : animationStep <= 0 && !previousVisibleScreen} onClick={() => discoveryItem ? setDiscoveryScreenId(discoveryScreens[discoveryIndex - 1]?.screen_id ?? null) : retreatPresenter()} className="grid h-10 w-10 place-items-center rounded-lg border border-slate-300 bg-white text-black shadow-sm hover:bg-slate-100 disabled:opacity-30" title="Previous" aria-label="Previous"><ChevronLeft size={20} /></button>
+                <button type="button" disabled={discoveryItem ? discoveryItem.type !== 'session' || discoveryIndex <= 0 : !simulationCanNavigatePrevious && animationStep <= 0 && !previousVisibleScreen} onClick={() => discoveryItem ? setDiscoveryScreenId(discoveryScreens[discoveryIndex - 1]?.screen_id ?? null) : retreatPresenter()} className="grid h-10 w-10 place-items-center rounded-lg border border-slate-300 bg-white text-black shadow-sm hover:bg-slate-100 disabled:opacity-30" title="Previous" aria-label="Previous"><ChevronLeft size={20} /></button>
                 <button type="button" onClick={() => { setFullscreenSlidesOpen(false); if (fullscreenDrawOpen || annotationTool !== 'pointer') { setFullscreenDrawOpen(false); setAnnotationTool('pointer'); } else setFullscreenDrawOpen(true); }} className={`grid h-10 w-10 place-items-center rounded-lg border text-black shadow-sm ${fullscreenDrawOpen || annotationTool !== 'pointer' ? 'border-slate-400 bg-slate-200' : 'border-slate-300 bg-white hover:bg-slate-100'}`} title={annotationTool !== 'pointer' ? 'Turn off drawing tools' : 'Drawing tools'} aria-label={annotationTool !== 'pointer' ? 'Turn off drawing tools' : 'Drawing tools'} aria-expanded={fullscreenDrawOpen} aria-pressed={annotationTool !== 'pointer'}><PenLine size={19} /></button>
                 <button type="button" onClick={() => { setFullscreenSlidesOpen((open) => !open); setFullscreenDrawOpen(false); }} className={`grid h-10 w-10 place-items-center rounded-lg border text-black shadow-sm ${fullscreenSlidesOpen ? 'border-slate-400 bg-slate-200' : 'border-slate-300 bg-white hover:bg-slate-100'}`} title="All slides" aria-label="All slides" aria-expanded={fullscreenSlidesOpen}><Grid3X3 size={19} /></button>
                 {!previewMode ? <button type="button" disabled={!release || !screen} onClick={() => { if (discoveryItem) closeDiscoveredContent(); else { const open = !discoveryPanelOpen; setMaterialsOpen(false); setCurriculumPreview(null); setDiscoveryPanelOpen(open); } setFullscreenDrawOpen(false); setFullscreenSlidesOpen(false); setAnnotationTool('pointer'); }} className={`grid h-10 w-10 place-items-center rounded-lg border text-black shadow-sm ${discoveryPanelOpen || discoveryItem ? 'border-slate-400 bg-slate-200' : 'border-slate-300 bg-white hover:bg-slate-100'} disabled:opacity-30`} title={discoveryPanelOpen || discoveryItem ? 'Close Branching' : 'Branching'} aria-label={discoveryPanelOpen || discoveryItem ? 'Close Branching' : 'Branching'} aria-pressed={discoveryPanelOpen || Boolean(discoveryItem)}>{discoveryPanelOpen || discoveryItem ? <X size={18} /> : <GitBranch size={18} />}</button> : null}
                 {isTrackedBranchUser && gapBridges.length > 0 ? <button type="button" onClick={() => { setGapBridgeMenuOpen((open) => !open); setFullscreenDrawOpen(false); setFullscreenSlidesOpen(false); }} className={`grid h-10 w-10 place-items-center rounded-lg border text-black shadow-sm ${gapBridgeMenuOpen ? 'border-cyan-500 bg-cyan-100' : 'border-cyan-300 bg-white hover:bg-cyan-50'}`} title="Gap Bridge" aria-label="Gap Bridge" aria-expanded={gapBridgeMenuOpen}><Route size={18} /></button> : null}
                 {!previewMode ? <button type="button" onClick={() => { setFullscreenDrawOpen(false); setFullscreenSlidesOpen(false); setAnnotationTool('pointer'); void openTeachingMaterials(); }} className={`grid h-10 w-10 place-items-center rounded-lg border text-black shadow-sm ${materialsOpen || curriculumPreview ? 'border-slate-400 bg-slate-200' : 'border-slate-300 bg-white hover:bg-slate-100'}`} title={materialsOpen || curriculumPreview ? 'Close teaching materials' : 'Teaching materials'} aria-label={materialsOpen || curriculumPreview ? 'Close teaching materials' : 'Teaching materials'} aria-pressed={materialsOpen || Boolean(curriculumPreview)}><FileText size={18} /></button> : null}
-                <button type="button" disabled={discoveryItem ? discoveryItem.type !== 'session' || discoveryIndex < 0 || discoveryIndex >= discoveryScreens.length - 1 : animationStep >= animationTimeline.maxStep && !nextVisibleScreen} onClick={() => discoveryItem ? setDiscoveryScreenId(discoveryScreens[discoveryIndex + 1]?.screen_id ?? null) : advancePresenter()} className="grid h-10 w-10 place-items-center rounded-lg border border-slate-300 bg-white text-black shadow-sm hover:bg-slate-100 disabled:opacity-30" title="Next" aria-label="Next"><ChevronRight size={20} /></button>
+                <button type="button" disabled={discoveryItem ? discoveryItem.type !== 'session' || discoveryIndex < 0 || discoveryIndex >= discoveryScreens.length - 1 : !simulationCanNavigateNext && animationStep >= animationTimeline.maxStep && !nextVisibleScreen} onClick={() => discoveryItem ? setDiscoveryScreenId(discoveryScreens[discoveryIndex + 1]?.screen_id ?? null) : advancePresenter()} className="grid h-10 w-10 place-items-center rounded-lg border border-slate-300 bg-white text-black shadow-sm hover:bg-slate-100 disabled:opacity-30" title="Next" aria-label="Next"><ChevronRight size={20} /></button>
                 <button type="button" onClick={() => void toggleFullScreen()} className="grid h-10 w-10 place-items-center rounded-lg border border-slate-300 bg-white text-black shadow-sm hover:bg-slate-100" title="Exit full screen" aria-label="Exit full screen"><Minimize2 size={19} /></button>
               </div> : null}
               <button type="button" onClick={() => { setFullscreenControlsOpen((open) => !open); setFullscreenDrawOpen(false); setFullscreenSlidesOpen(false); }} className="grid h-10 w-10 place-items-center rounded-lg border border-slate-300 bg-white text-black shadow-sm hover:bg-slate-100" title={fullscreenControlsOpen ? 'Collapse presentation controls' : 'Show presentation controls'} aria-label={fullscreenControlsOpen ? 'Collapse presentation controls' : 'Show presentation controls'} aria-expanded={fullscreenControlsOpen}>{fullscreenControlsOpen ? <PanelLeftClose size={19} /> : <PanelLeftOpen size={19} />}</button>

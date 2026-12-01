@@ -2,10 +2,11 @@ import { useEffect, useMemo } from 'react';
 import { Sigma } from 'lucide-react';
 import { buildMathematicsLabHtml } from './mathematicsLabExport';
 import { validateMathematicsLabProject } from './mathematicsLabModel';
+import { injectStudioSimulationNavigationBridge } from './studioSimulationNavigationBridge';
 
 export default function StudioLocalMathematicsLabFrame({ project, title, interactive = true, className = '', onReady }: { project: unknown; title?: string; interactive?: boolean; className?: string; onReady?: () => void }) {
   const result = useMemo(() => {
-    try { const validated = validateMathematicsLabProject(project); return { project: validated, html: buildMathematicsLabHtml(validated), error: '' }; }
+    try { const validated = validateMathematicsLabProject(project); return { project: validated, html: injectStudioSimulationNavigationBridge(buildMathematicsLabHtml(validated)), error: '' }; }
     catch (error) { return { project: null, html: '', error: error instanceof Error ? error.message : 'Invalid Mathematics Lab project.' }; }
   }, [project]);
   useEffect(() => {

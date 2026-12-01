@@ -113,3 +113,14 @@ test('backward clicker navigation restores state without replaying or reversing 
   const completed = presenterElementPlaybackState(timeline, 'answer', 3, 4, { direction: 'forward', fromStep: 2, toStep: 3 });
   assert.equal(completed.afterStyle.color, '#64748b');
 });
+
+test('a later trigger does not change the playback identity of an earlier triggered element', () => {
+  const timeline = buildPresenterAnimationTimeline([
+    { element_key: 'first', content_json: { animation: { effects: [{ id: 'first-trigger', effect: 'fade', start: 'trigger', triggerElementId: 'button-one' }] } } },
+    { element_key: 'second', content_json: { animation: { effects: [{ id: 'second-trigger', effect: 'zoom', start: 'trigger', triggerElementId: 'button-two' }] } } },
+  ]);
+  const before = presenterElementPlaybackState(timeline, 'first', 0, 2, null, new Set(['first-trigger']));
+  const after = presenterElementPlaybackState(timeline, 'first', 0, 2, null, new Set(['first-trigger', 'second-trigger']));
+  assert.equal(after.identity, before.identity);
+  assert.deepEqual(after.activeEffects, before.activeEffects);
+});
