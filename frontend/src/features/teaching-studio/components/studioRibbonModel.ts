@@ -117,13 +117,10 @@ export const studioRibbonTabs = (selection: StudioRibbonSelection): StudioRibbon
 
 export const preferredStudioRibbonTab = (
   current: StudioRibbonTabId,
-  previousContextualIds: readonly StudioRibbonTabId[],
+  _previousContextualIds: readonly StudioRibbonTabId[],
   tabs: readonly StudioRibbonTab[],
 ): StudioRibbonTabId => {
   const available = new Set(tabs.map((tab) => tab.id));
-  const contextual = tabs.filter((tab) => tab.contextual);
-  const newlyAvailable = contextual.find((tab) => !previousContextualIds.includes(tab.id));
-  if (newlyAvailable) return newlyAvailable.id;
   if (available.has(current)) return current;
   return 'home';
 };
