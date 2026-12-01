@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { buildSimulationHtml } from './simulationExport';
 import { validateSimulationDocument } from './simulationStudioModel';
-import { injectStudioSimulationNavigationBridge } from './studioSimulationNavigationBridge';
 
 type Props = {
   project: unknown;
@@ -40,7 +39,7 @@ export default function StudioLocalSimulationFrame({
 
     void buildSimulationHtml(result.simulation)
       .then((nextHtml) => {
-        if (active) setHtml(injectStudioSimulationNavigationBridge(nextHtml));
+        if (active) setHtml(nextHtml);
       })
       .catch((error) => {
         if (active) setRuntimeError(error instanceof Error ? error.message : 'Unable to load this simulation runtime.');

@@ -95,46 +95,8 @@ export const injectPhysicsProject = (runtimeHtml: string, simulation: Simulation
   </style>`;
   const hostBridge = `<script id="spectropy-lms-host-bridge">
     var spectropyNativeWizardOpen = false;
-    var spectropyDispatching = false;
-    function spectropyNavigationState() {
-      if (typeof sv !== 'function') return { canNext: null, canPrevious: null };
-      var variable = sv();
-      if (!variable) return { canNext: null, canPrevious: null };
-      var epsilon = Math.max(1e-9, Math.abs(variable.max - variable.min) / 1000000);
-      return { canNext: variable.val < variable.max - epsilon, canPrevious: variable.val > variable.min + epsilon };
-    }
-    function publishSpectropyNavigation(type, extra) {
-      var state = spectropyNavigationState();
-      parent.postMessage(Object.assign({ source: 'spectropy-runtime', type: type, canNext: state.canNext, canPrevious: state.canPrevious }, extra || {}), '*');
-    }
-    window.addEventListener('keydown', function(event) {
-      if (spectropyDispatching) return;
-      if (['ArrowRight','ArrowDown','ArrowLeft','ArrowUp','PageDown','PageUp',' ','Enter','Backspace','BrowserForward','BrowserBack','MediaTrackNext','MediaTrackPrevious'].indexOf(event.key) < 0 && event.code !== 'NumpadEnter') return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      parent.postMessage({ source: 'spectropy-runtime', type: 'STUDIO_CLICKER_INPUT', key: event.key, code: event.code }, '*');
-    }, true);
     window.addEventListener('message', function(event) {
       var data = event.data;
-      if (data && data.source === 'spectropy-player' && data.type === 'STUDIO_RUNTIME_SEEK') {
-        var seekVariable = typeof sv === 'function' ? sv() : null;
-        if (seekVariable && typeof setVal === 'function') {
-          if (typeof setPlay === 'function') setPlay(false);
-          setVal(seekVariable, data.position === 'start' ? seekVariable.min : seekVariable.max);
-          if (typeof draw === 'function') draw();
-          window.setTimeout(function() { publishSpectropyNavigation('STUDIO_RUNTIME_STATE'); }, 0);
-        }
-        return;
-      }
-      if (data && data.source === 'spectropy-player' && data.type === 'STUDIO_RUNTIME_COMMAND') {
-        var direction = data.direction === 'previous' ? 'previous' : 'next';
-        var state = spectropyNavigationState();
-        var canMove = direction === 'next' ? state.canNext : state.canPrevious;
-        if (canMove === false) { publishSpectropyNavigation('STUDIO_RUNTIME_BOUNDARY', { direction: direction }); return; }
-        if (typeof stepBy === 'function') stepBy(direction === 'next' ? 1 : -1);
-        window.setTimeout(function() { publishSpectropyNavigation('STUDIO_RUNTIME_STATE'); }, 0);
-        return;
-      }
       if (!data || data.spx !== 'control') return;
       if (data.action === 'sync' && window.SPX_CATALOG_DEFAULT) return;
       if (data.action === 'sync' && data.project && typeof openScene === 'function') {
@@ -175,9 +137,7 @@ export const injectPhysicsProject = (runtimeHtml: string, simulation: Simulation
         unit: variable.u || '', label: variable.n || 't', playing: !!playing, speed: speedMul,
         values: evaluated
       }, '*');
-      publishSpectropyNavigation('STUDIO_RUNTIME_STATE');
     }, 100);
-    window.addEventListener('load', function() { publishSpectropyNavigation('STUDIO_RUNTIME_READY'); });
     if (window.SPX_CATALOG_DEFAULT) window.addEventListener('load', function() {
       document.body.classList.add('player');
       window.setTimeout(function() {
