@@ -35,9 +35,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // The production bundle is slightly above 4 MiB. Keep the ceiling
+        // The production bundle is slightly above 5 MiB. Keep the ceiling
         // explicit and bounded while still allowing Workbox to precache it.
-        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         // Lab and simulation HTML files are standalone runtimes, not SPA routes.
         // Without these exclusions, the navigation fallback can render the LMS
         // application shell inside their iframes in production.

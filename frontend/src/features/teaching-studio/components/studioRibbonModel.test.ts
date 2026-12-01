@@ -86,9 +86,9 @@ test('multi-selection uses the standard ribbon tabs', () => {
   assert.equal(preferredStudioRibbonTab('shape-format', ['shape-format'], tabs), 'home');
 });
 
-test('a newly selected contextual family becomes the preferred tab', () => {
+test('a newly selected contextual family appears without taking focus from the active tab', () => {
   const tabs = studioRibbonTabs({ elementType: 'shape' });
-  assert.equal(preferredStudioRibbonTab('home', [], tabs), 'shape-format');
+  assert.equal(preferredStudioRibbonTab('home', [], tabs), 'home');
   assert.equal(preferredStudioRibbonTab('shape-format', ['shape-format'], tabs), 'shape-format');
   assert.equal(
     preferredStudioRibbonTab('shape-format', ['shape-format'], studioRibbonTabs({})),

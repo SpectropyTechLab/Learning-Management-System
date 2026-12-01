@@ -6000,10 +6000,7 @@ export default function TeachingStudioPage() {
     .map((tab) => tab.id)
     .join('|');
   useEffect(() => {
-    const contextualIds = ribbonTabs.filter((tab) => tab.contextual).map((tab) => tab.id);
     setActiveRibbonTab((current) => {
-      if (current === 'gap-bridge' && ribbonTabs.some((tab) => tab.id === current)) return current;
-      if (contextualIds[0]) return contextualIds[0];
       return ribbonTabs.some((tab) => tab.id === current) ? current : 'home';
     });
   }, [contextualRibbonTabKey, ribbonTabs]);
