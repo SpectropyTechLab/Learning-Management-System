@@ -224,7 +224,11 @@ import StudioDiagramChooser from './components/StudioDiagramChooser';
 import StudioDiagramThumbnail from './components/StudioDiagramThumbnail';
 import StudioScreenScriptMath from './components/StudioScreenScriptMath';
 import StructuredScreenScriptEditor from './components/StructuredScreenScriptEditor';
-import { clickerNavigationAction } from './components/studioClickerRuntime';
+import {
+  clickerNavigationAction,
+  createPresentationCommandBuffer,
+  type PresentationCommand,
+} from './components/studioClickerRuntime';
 import {
   SMART_DIAGRAM_THEMES,
   SMART_DIAGRAM_LAYOUTS,
@@ -862,6 +866,7 @@ export default function TeachingStudioPage() {
   const spectropyShortcutTimerRef = useRef<number | null>(null);
   const equationCanvasPointRef = useRef({ x: 600, y: 410 });
   const presentationChannelRef = useRef<BroadcastChannel | null>(null);
+  const presentationCommandBufferRef = useRef<ReturnType<typeof createPresentationCommandBuffer> | null>(null);
   const presentationWindowRef = useRef<Window | null>(null);
   const presentationWindowWatchRef = useRef<number | null>(null);
   const [presentationActive, setPresentationActive] = useState(false);
@@ -1634,8 +1639,21 @@ export default function TeachingStudioPage() {
 
     const channelName = `spectropy-present-${sessionId}-${Date.now()}`;
     presentationChannelRef.current?.close();
-    presentationChannelRef.current =
-      typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(channelName) : null;
+    presentationCommandBufferRef.current?.reset();
+    if (typeof BroadcastChannel === 'undefined') {
+      presentationChannelRef.current = null;
+      presentationCommandBufferRef.current = null;
+      toast.error('Presentation View requires BroadcastChannel support in this browser.');
+      return;
+    }
+    const presentationChannel = new BroadcastChannel(channelName);
+    presentationChannelRef.current = presentationChannel;
+    presentationCommandBufferRef.current = createPresentationCommandBuffer((command) => {
+      presentationChannel.postMessage({ command });
+    });
+    presentationChannel.onmessage = (event: MessageEvent<{ type?: string }>) => {
+      if (event.data?.type === 'ready') presentationCommandBufferRef.current?.markReady();
+    };
     const audience = window.open(
       `/studio/player/${sessionId}/preview?mode=audience&channel=${encodeURIComponent(channelName)}`,
       `spectropy-presentation-${sessionId}`,
@@ -1644,6 +1662,8 @@ export default function TeachingStudioPage() {
     if (!audience) {
       presentationChannelRef.current?.close();
       presentationChannelRef.current = null;
+      presentationCommandBufferRef.current?.reset();
+      presentationCommandBufferRef.current = null;
       toast.error('Allow pop-ups for this site, then choose Present again.');
       return;
     }
@@ -1676,6 +1696,8 @@ export default function TeachingStudioPage() {
       presentationWindowRef.current = null;
       presentationChannelRef.current?.close();
       presentationChannelRef.current = null;
+      presentationCommandBufferRef.current?.reset();
+      presentationCommandBufferRef.current = null;
       setPresentationActive(false);
     }, 750);
 
@@ -1692,8 +1714,8 @@ export default function TeachingStudioPage() {
     }
   };
 
-  const sendPresentationCommand = (command: 'previous' | 'next' | 'fullscreen') =>
-    presentationChannelRef.current?.postMessage({ command });
+  const sendPresentationCommand = (command: PresentationCommand) =>
+    presentationCommandBufferRef.current?.enqueue(command);
 
   useEffect(() => {
     if (!presentationActive) return;
@@ -1702,14 +1724,14 @@ export default function TeachingStudioPage() {
       if (!action) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      presentationChannelRef.current?.postMessage({ command: action });
+      presentationCommandBufferRef.current?.enqueue(action);
     };
     window.addEventListener('keydown', forwardLaptopClicker, true);
     return () => window.removeEventListener('keydown', forwardLaptopClicker, true);
   }, [presentationActive]);
 
   const closePresentationControls = () => {
-    presentationChannelRef.current?.postMessage({ command: 'close' });
+    sendPresentationCommand('close');
     presentationWindowRef.current?.close();
     presentationWindowRef.current = null;
     if (presentationWindowWatchRef.current !== null) {
@@ -1718,6 +1740,8 @@ export default function TeachingStudioPage() {
     }
     presentationChannelRef.current?.close();
     presentationChannelRef.current = null;
+    presentationCommandBufferRef.current?.reset();
+    presentationCommandBufferRef.current = null;
     setPresentationActive(false);
   };
 
@@ -1726,8 +1750,10 @@ export default function TeachingStudioPage() {
       if (presentationWindowWatchRef.current !== null) {
         window.clearInterval(presentationWindowWatchRef.current);
       }
-      presentationChannelRef.current?.postMessage({ command: 'close' });
+      presentationCommandBufferRef.current?.enqueue('close');
       presentationChannelRef.current?.close();
+      presentationCommandBufferRef.current?.reset();
+      presentationCommandBufferRef.current = null;
       presentationWindowRef.current?.close();
     },
     [],

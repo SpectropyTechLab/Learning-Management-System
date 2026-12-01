@@ -76,6 +76,11 @@ test('Physics player data is injected before the original application starts', (
   assert.match(output, /spx !== 'control'/);
   assert.match(output, /spx: 'state'/);
   assert.match(output, /data\.action === 'sync'/);
+  assert.match(output, /STUDIO_CLICKER_INPUT/);
+  assert.match(output, /STUDIO_RUNTIME_COMMAND/);
+  assert.match(output, /STUDIO_RUNTIME_BOUNDARY/);
+  assert.match(output, /STUDIO_RUNTIME_SEEK/);
+  assert.match(output, /publishSpectropyNavigation\('STUDIO_RUNTIME_STATE'\)/);
   assert.match(output, /values: evaluated/);
   assert.doesNotMatch(output, /spx:'project'/);
   assert.match(output, /grid-template-columns: minmax\(0, 1fr\)/);
