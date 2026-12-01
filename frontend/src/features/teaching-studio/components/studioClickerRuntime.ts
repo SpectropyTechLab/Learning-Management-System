@@ -33,13 +33,6 @@ type ClickerElement = {
 
 export type ClickerNavigationAction = 'next' | 'previous';
 
-export type PresentationCommand = ClickerNavigationAction | 'fullscreen' | 'close';
-
-type ClickerInput = {
-  key?: string;
-  code?: string;
-};
-
 const nextClickerKeys = new Set([
   'ArrowRight',
   'ArrowDown',
@@ -67,71 +60,19 @@ const nextClickerCodes = new Set([
 ]);
 const previousClickerCodes = new Set(['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace']);
 
-export const clickerNavigationActionFromInput = (
-  input: ClickerInput,
-): ClickerNavigationAction | null => {
-  const key = String(input.key || '');
-  const code = String(input.code || '');
-  if (nextClickerKeys.has(key) || nextClickerCodes.has(code)) return 'next';
-  if (previousClickerKeys.has(key) || previousClickerCodes.has(code)) return 'previous';
-  return null;
-};
-
 export const clickerNavigationAction = (
   event: Pick<KeyboardEvent, 'key' | 'code' | 'target'>,
 ): ClickerNavigationAction | null => {
-  const target = typeof HTMLElement !== 'undefined' && event.target instanceof HTMLElement
-    ? event.target
-    : null;
+  const target = event.target instanceof HTMLElement ? event.target : null;
   if (target?.closest('input, textarea, select, [contenteditable="true"]')) return null;
   if (
     target?.closest('button, a') &&
     (event.key === 'Enter' || event.key === ' ' || event.code === 'Space')
   )
     return null;
-  return clickerNavigationActionFromInput(event);
-};
-
-export const createPresentationCommandBuffer = (
-  post: (command: PresentationCommand) => void,
-) => {
-  let ready = false;
-  let pending: PresentationCommand[] = [];
-  return {
-    enqueue(command: PresentationCommand) {
-      if (ready) post(command);
-      else pending.push(command);
-    },
-    markReady() {
-      if (ready) return;
-      ready = true;
-      const queued = pending;
-      pending = [];
-      queued.forEach(post);
-    },
-    reset() {
-      ready = false;
-      pending = [];
-    },
-    get pendingCount() {
-      return pending.length;
-    },
-    get isReady() {
-      return ready;
-    },
-  };
-};
-
-type PresenterMediaLike = {
-  paused: boolean;
-};
-
-export const selectActivePresenterMedia = <T extends PresenterMediaLike>(
-  media: readonly T[],
-  preferred: T | null,
-): T | null => {
-  if (preferred && media.includes(preferred)) return preferred;
-  return media.find((item) => !item.paused) ?? media[0] ?? null;
+  if (nextClickerKeys.has(event.key) || nextClickerCodes.has(event.code)) return 'next';
+  if (previousClickerKeys.has(event.key) || previousClickerCodes.has(event.code)) return 'previous';
+  return null;
 };
 
 const entranceEffects = new Set([
@@ -402,25 +343,12 @@ export const presenterElementPlaybackState = (
   const state = presenterElementState(timeline, elementKey, step, triggeredCueIds);
   const movingBackward = navigation?.direction === 'backward' && navigation.toStep === step;
   const cueStep = navigation && navigation.toStep === step ? navigation.toStep : step;
-  const triggeredForElement = timeline.cues.filter(
-    (cue) => cue.elementKey === elementKey && cue.step === -1 && triggeredCueIds.has(cue.cueId),
-  );
-  const latestTriggeredCue = triggeredForElement.at(-1);
-  const latestTriggeredGroup = latestTriggeredCue
-    ? new Set(triggeredForElement
-      .filter((cue) =>
-        cue.triggerElementId === latestTriggeredCue.triggerElementId
-        && cue.triggerMediaElementId === latestTriggeredCue.triggerMediaElementId
-        && cue.triggerBookmarkSeconds === latestTriggeredCue.triggerBookmarkSeconds,
-      )
-      .map((cue) => cue.cueId))
-    : new Set<string>();
   const activeEffects = movingBackward ? [] : timeline.cues
     .filter(
       (cue) =>
         cue.elementKey === elementKey &&
         (cue.step === cueStep
-          || latestTriggeredGroup.has(cue.cueId)
+          || triggeredCueIds.has(cue.cueId)
           || (cue.effect.repeat === 'until-end' && cue.step >= 0 && cue.step <= step)) &&
         cue.effect.diagramReveal !== true,
     )

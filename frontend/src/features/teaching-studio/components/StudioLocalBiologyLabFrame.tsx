@@ -2,11 +2,10 @@ import { useEffect, useMemo } from 'react';
 import { Dna } from 'lucide-react';
 import { buildBiologyLabHtml } from './biologyLabExport';
 import { validateBiologyLabProject } from './biologyLabModel';
-import { injectStudioSimulationNavigationBridge } from './studioSimulationNavigationBridge';
 
 export default function StudioLocalBiologyLabFrame({ project, title, interactive = true, className = '', onReady }: { project: unknown; title?: string; interactive?: boolean; className?: string; onReady?: () => void }) {
   const result = useMemo(() => {
-    try { const validated = validateBiologyLabProject(project); return { project: validated, html: injectStudioSimulationNavigationBridge(buildBiologyLabHtml(validated)), error: '' }; }
+    try { const validated = validateBiologyLabProject(project); return { project: validated, html: buildBiologyLabHtml(validated), error: '' }; }
     catch (error) { return { project: null, html: '', error: error instanceof Error ? error.message : 'Invalid Biology Lab project.' }; }
   }, [project]);
   useEffect(() => {
