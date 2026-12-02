@@ -13,7 +13,7 @@ const previewPreferenceCache = new Map<number, number | null>();
 const resourceUrlCache = new Map<number, { url: string; createdAt: number }>();
 const preparationCache = new Map<number, Promise<void>>();
 const PREPARATION_CONCURRENCY = 3;
-const EXECUTABLE_RESOURCE_TYPES = new Set(['scorm', 'html', 'zip', 'simulation']);
+const NON_PREFETCH_RESOURCE_TYPES = new Set(['scorm', 'document']);
 
 export const cacheSessionPreview = (
   sessionId: number,
@@ -142,17 +142,14 @@ export const prepareSessionPreviewResources = async (
   preferredScreenId: number | null = null,
 ) => {
   const screens = [...release.manifest.screens].sort((left, right) => left.display_order - right.display_order);
-  const screenOrder = new Map(screens.map((screen, index) => [screen.screen_id, index]));
   const preferredIndex = Math.max(0, screens.findIndex((screen) => screen.screen_id === preferredScreenId));
-  screens.sort((left, right) => {
-    const leftIndex = screenOrder.get(left.screen_id) ?? 0;
-    const rightIndex = screenOrder.get(right.screen_id) ?? 0;
-    return Math.abs(leftIndex - preferredIndex) - Math.abs(rightIndex - preferredIndex);
-  });
+  // Keep network and decoding work bounded: the current screen is useful now,
+  // and its immediate neighbours are the only likely next navigation targets.
+  const screensToPrepare = screens.filter((_, index) => Math.abs(index - preferredIndex) <= 1);
   const mappings = new Map<number, PublishedResourceMapping>();
-  screens.forEach((screen) => screen.elements.forEach((element) => {
+  screensToPrepare.forEach((screen) => screen.elements.forEach((element) => {
     const mapping = element.resource_mapping;
-    if (!mapping || mapping.external_url || mapping.resource_type === 'document' || EXECUTABLE_RESOURCE_TYPES.has(mapping.resource_type)) return;
+    if (!mapping || mapping.external_url || NON_PREFETCH_RESOURCE_TYPES.has(mapping.resource_type)) return;
     if (!mappings.has(mapping.resource_version_id)) mappings.set(mapping.resource_version_id, mapping);
   }));
   const queue = [...mappings.values()];

@@ -56,7 +56,7 @@ import { normalizeStudioTransition, studioScreenIsHidden } from './components/st
 import { playStudioAnimationSound } from './components/studioAnimationAudio';
 import type { StudioAnimationEffectDefinition } from './components/studioAnimationModel';
 import type { SimulationDocument } from './components/simulationStudioModel';
-import { clearCachedSessionPreview, getCachedResourcePreviewUrl, getCachedSessionPreview, getPendingSessionPreview, getPreferredSessionPreviewScreen, prepareSessionPreviewCriticalScreen, prepareSessionPreviewResources } from './studioSessionPreviewCache';
+import { clearCachedSessionPreview, getCachedResourcePreviewUrl, getCachedSessionPreview, getPendingSessionPreview, getPreferredSessionPreviewScreen, prepareSessionPreviewResources } from './studioSessionPreviewCache';
 
 const textFrom = (content: Record<string, unknown>) => {
   const preferred = content.text ?? content.value ?? content.title ?? content.caption;
@@ -205,7 +205,7 @@ function PublishedImage({ source, alt, content, children, onReady }: { source: s
   </div>;
 }
 
-function PublishedResource({ releaseId, mapping, previewMode = false, gapBridgeContext, elementContent, onMediaTime, onReady }: { releaseId: number; mapping: PublishedResourceMapping; previewMode?: boolean; gapBridgeContext?: PublishedGapBridgeContext; elementContent?: Record<string, unknown>; onMediaTime?: (previousSeconds: number, currentSeconds: number) => void; onReady?: () => void }) {
+function PublishedResource({ releaseId, mapping, previewMode = false, active = true, gapBridgeContext, elementContent, onMediaTime, onReady }: { releaseId: number; mapping: PublishedResourceMapping; previewMode?: boolean; active?: boolean; gapBridgeContext?: PublishedGapBridgeContext; elementContent?: Record<string, unknown>; onMediaTime?: (previousSeconds: number, currentSeconds: number) => void; onReady?: () => void }) {
   const executableResource = ['scorm', 'html', 'zip', 'simulation'].includes(mapping.resource_type);
   const initialSource = mapping.external_url || (previewMode && !executableResource ? getCachedResourcePreviewUrl(mapping.resource_version_id) : '');
   const [source, setSource] = useState(initialSource);
@@ -275,8 +275,8 @@ function PublishedResource({ releaseId, mapping, previewMode = false, gapBridgeC
   if (!source) return <div data-resource-placeholder aria-busy="true" className="grid h-full place-items-center bg-gradient-to-br from-slate-100 to-slate-200 p-3 text-center text-slate-500"><div><Presentation className="mx-auto text-slate-400" size={30} /><p className="mt-2 max-w-48 truncate text-xs font-medium">{mapping.name}</p></div></div>;
   if (mapping.resource_type === 'document' && objectPreview) return <EmbeddedObjectViewer descriptor={objectPreview} className="h-full w-full" onReady={markReady} />;
   if (mapping.resource_type === 'image' || (mapping.resource_type === 'animation' && mapping.mime_type?.startsWith('image/'))) return <PublishedImage source={source} alt={String(elementContent?.altText || mapping.name)} content={elementContent} onReady={markReady} />;
-  if (mapping.resource_type === 'video' || (mapping.resource_type === 'animation' && mapping.mime_type?.startsWith('video/')) || mapping.mime_type?.startsWith('video/')) return <video src={source} controls preload="auto" aria-label={mapping.name} className="h-full w-full" onCanPlayThrough={markReady} onTimeUpdate={(event) => { const previous = Number(event.currentTarget.dataset.animationPreviousTime) || 0; const current = event.currentTarget.currentTime; onMediaTime?.(previous, current); event.currentTarget.dataset.animationPreviousTime = String(current); }} />;
-  if (mapping.resource_type === 'audio' || mapping.mime_type?.startsWith('audio/')) return <audio src={source} controls preload="auto" aria-label={mapping.name} className="w-full" onCanPlayThrough={markReady} onTimeUpdate={(event) => { const previous = Number(event.currentTarget.dataset.animationPreviousTime) || 0; const current = event.currentTarget.currentTime; onMediaTime?.(previous, current); event.currentTarget.dataset.animationPreviousTime = String(current); }} />;
+  if (mapping.resource_type === 'video' || (mapping.resource_type === 'animation' && mapping.mime_type?.startsWith('video/')) || mapping.mime_type?.startsWith('video/')) return <video src={source} controls preload="metadata" aria-label={mapping.name} className="h-full w-full" onCanPlay={markReady} onTimeUpdate={(event) => { const previous = Number(event.currentTarget.dataset.animationPreviousTime) || 0; const current = event.currentTarget.currentTime; onMediaTime?.(previous, current); event.currentTarget.dataset.animationPreviousTime = String(current); }} />;
+  if (mapping.resource_type === 'audio' || mapping.mime_type?.startsWith('audio/')) return <audio src={source} controls preload="metadata" aria-label={mapping.name} className="w-full" onCanPlay={markReady} onTimeUpdate={(event) => { const previous = Number(event.currentTarget.dataset.animationPreviousTime) || 0; const current = event.currentTarget.currentTime; onMediaTime?.(previous, current); event.currentTarget.dataset.animationPreviousTime = String(current); }} />;
   if (mapping.resource_type === 'model_3d') return <Model3DViewer src={source} alt={mapping.name} className="h-full w-full" mode="runtime" settings={model3DSettingsFrom(elementContent)} onReady={markReady} />;
   if (mapping.resource_type === 'presentation')
     return (
@@ -293,7 +293,7 @@ function PublishedResource({ releaseId, mapping, previewMode = false, gapBridgeC
       </div>
     );
   if (mapping.resource_type === 'external_link') return <ExternalLinkFrame source={source} title={mapping.name} className="h-full w-full" openLinkLabel="Open" width={mapping.width} height={mapping.height} onReady={markReady} />;
-  return <ExecutableResourceFrame source={source} title={mapping.name} className="h-full w-full" width={mapping.width} height={mapping.height} onReady={markReady} onRuntimeMessage={mapping.resource_type === 'scorm' && scormAttemptId ? (data) => {
+  return <ExecutableResourceFrame source={source} title={mapping.name} className="h-full w-full" width={mapping.width} height={mapping.height} active={active} onReady={markReady} onRuntimeMessage={mapping.resource_type === 'scorm' && scormAttemptId ? (data) => {
     if (data.source !== 'spectropy-scorm' || data.type !== 'STUDIO_SCORM_COMMIT' || Number(data.attemptId) !== scormAttemptId) return;
     const values = data.data && typeof data.data === 'object' && !Array.isArray(data.data) ? data.data as Record<string, string> : {};
     const event = data.event === 'suspend' || data.event === 'terminate' ? data.event : 'commit';
@@ -303,8 +303,26 @@ function PublishedResource({ releaseId, mapping, previewMode = false, gapBridgeC
 
 function PublishedSimulation({ project, passive = false, onReady }: { project: object; passive?: boolean; onReady?: () => void }) {
   const isolatedProject = useMemo(() => {
-    if (typeof structuredClone === 'function') return structuredClone(project) as SimulationDocument;
-    return JSON.parse(JSON.stringify(project)) as SimulationDocument;
+    const cloned = (typeof structuredClone === 'function'
+      ? structuredClone(project)
+      : JSON.parse(JSON.stringify(project))) as Partial<SimulationDocument>;
+    return {
+      ...cloned,
+      parameters: cloned.parameters && typeof cloned.parameters === 'object' ? cloned.parameters : {},
+      options: cloned.options && typeof cloned.options === 'object'
+        ? cloned.options
+        : { vectors: true, labels: true, trail: false, grid: true },
+      variables: Array.isArray(cloned.variables) ? cloned.variables : [],
+      equations: Array.isArray(cloned.equations) ? cloned.equations : [],
+      objects: Array.isArray(cloned.objects) ? cloned.objects : [],
+      results: Array.isArray(cloned.results) ? cloned.results : [],
+      playback: cloned.playback && typeof cloned.playback === 'object'
+        ? cloned.playback
+        : { duration: 10, loop: true },
+      view: cloned.view && typeof cloned.view === 'object'
+        ? cloned.view
+        : { background: '#09111d' },
+    } as SimulationDocument;
   }, [project]);
   if (passive) return <div className="grid h-full w-full place-items-center bg-[#09111d] text-sm font-semibold text-slate-300">Interactive Simulation</div>;
   return <ScreenSimulationPlayer simulation={isolatedProject} onReady={onReady} />;
@@ -479,8 +497,8 @@ function PublishedCanvas({ releaseId, screen, previewMode = false, passivePrevie
     if (droppedUrl && element.content_json?.source === 'drag-drop') {
       const name = textFrom(element.content_json || {}) || 'Dropped file';
       if (element.element_type === 'visual' || droppedMime.startsWith('image/')) return [[element.element_key, <PublishedImage key={element.element_key} source={droppedUrl} alt={String(element.content_json?.altText || name)} content={element.content_json} onReady={() => markResourceReady(element.element_key)}><span className="pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-slate-950/75 px-2 py-1 text-[10px] font-semibold text-white"><ImageIcon size={11}/>{name}</span></PublishedImage>]];
-      if (droppedMime.startsWith('video/')) return [[element.element_key, <div key={element.element_key} className="relative h-full w-full bg-black"><video src={droppedUrl} controls preload="auto" className="h-full w-full object-contain" onCanPlayThrough={() => afterVisiblePaint(() => markResourceReady(element.element_key))} onTimeUpdate={(event) => { const previous = Number(event.currentTarget.dataset.animationPreviousTime) || 0; const current = event.currentTarget.currentTime; onMediaTime?.(element.element_key, previous, current); event.currentTarget.dataset.animationPreviousTime = String(current); }}/><span className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-1 text-[10px] font-semibold text-white"><Video size={11}/>{name}</span></div>]];
-      if (droppedMime.startsWith('audio/')) return [[element.element_key, <div key={element.element_key} className="grid h-full w-full place-items-center bg-gradient-to-br from-purple-950 to-blue-900 p-5 text-white"><div className="w-full text-center"><Music size={42} className="mx-auto text-purple-200"/><p className="mt-3 truncate text-sm font-bold">{name}</p><audio src={droppedUrl} controls preload="auto" className="mt-4 w-full" onCanPlayThrough={() => afterVisiblePaint(() => markResourceReady(element.element_key))} onTimeUpdate={(event) => { const previous = Number(event.currentTarget.dataset.animationPreviousTime) || 0; const current = event.currentTarget.currentTime; onMediaTime?.(element.element_key, previous, current); event.currentTarget.dataset.animationPreviousTime = String(current); }}/></div></div>]];
+      if (droppedMime.startsWith('video/')) return [[element.element_key, <div key={element.element_key} className="relative h-full w-full bg-black"><video src={droppedUrl} controls preload="metadata" className="h-full w-full object-contain" onCanPlay={() => afterVisiblePaint(() => markResourceReady(element.element_key))} onTimeUpdate={(event) => { const previous = Number(event.currentTarget.dataset.animationPreviousTime) || 0; const current = event.currentTarget.currentTime; onMediaTime?.(element.element_key, previous, current); event.currentTarget.dataset.animationPreviousTime = String(current); }}/><span className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-1 text-[10px] font-semibold text-white"><Video size={11}/>{name}</span></div>]];
+      if (droppedMime.startsWith('audio/')) return [[element.element_key, <div key={element.element_key} className="grid h-full w-full place-items-center bg-gradient-to-br from-purple-950 to-blue-900 p-5 text-white"><div className="w-full text-center"><Music size={42} className="mx-auto text-purple-200"/><p className="mt-3 truncate text-sm font-bold">{name}</p><audio src={droppedUrl} controls preload="metadata" className="mt-4 w-full" onCanPlay={() => afterVisiblePaint(() => markResourceReady(element.element_key))} onTimeUpdate={(event) => { const previous = Number(event.currentTarget.dataset.animationPreviousTime) || 0; const current = event.currentTarget.currentTime; onMediaTime?.(element.element_key, previous, current); event.currentTarget.dataset.animationPreviousTime = String(current); }}/></div></div>]];
       if (droppedMime === 'application/pdf') return [[element.element_key, <div key={element.element_key} className="relative h-full w-full bg-slate-200"><iframe src={droppedUrl} title={name} onLoad={() => afterVisiblePaint(() => markResourceReady(element.element_key))} className="h-full w-full border-0"/><span className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-red-700 px-2 py-1 text-[10px] font-semibold text-white"><FileText size={11}/>PDF · {name}</span></div>]];
       return [[element.element_key, <div key={element.element_key} className="grid h-full w-full place-items-center bg-gradient-to-br from-slate-50 to-blue-50 p-6 text-center"><div><FileText size={48} className="mx-auto text-blue-800"/><p className="mt-3 break-all text-sm font-bold text-slate-900">{name}</p><p className="mt-1 text-xs text-slate-500">{droppedMime || 'Document'}</p><a href={droppedUrl} download={name} className="mt-4 inline-flex rounded-lg bg-blue-900 px-3 py-2 text-xs font-semibold text-white">Download and open</a></div></div>]];
     }
@@ -506,10 +524,10 @@ function PublishedCanvas({ releaseId, screen, previewMode = false, passivePrevie
       />]];
     }
     if (!element.resource_mapping) return [];
-    const executablePreview = passivePreview && ['scorm', 'html', 'zip', 'simulation'].includes(element.resource_mapping.resource_type);
-    return [[element.element_key, executablePreview
-      ? <div key={element.element_key} className="grid h-full w-full place-items-center bg-slate-900 p-4 text-center text-white"><div><Presentation className="mx-auto text-cyan-300" size={34} /><p className="mt-2 font-semibold">{element.resource_mapping.name}</p><p className="mt-1 text-xs uppercase text-slate-400">{element.resource_mapping.resource_type} activity</p></div></div>
-      : <PublishedResource key={`${element.element_key}:${element.resource_mapping.resource_version_id}:${element.resource_mapping.external_url || ''}`} releaseId={releaseId} mapping={element.resource_mapping} previewMode={previewMode} gapBridgeContext={gapBridgeContext} elementContent={element.content_json} onReady={() => markResourceReady(element.element_key)} onMediaTime={(previous, current) => onMediaTime?.(element.element_key, previous, current)} />]];
+    if (passivePreview && element.resource_mapping.resource_type === 'scorm') return [[element.element_key,
+      <div key={element.element_key} className="grid h-full w-full place-items-center bg-slate-900 p-4 text-center text-white"><div><Presentation className="mx-auto text-cyan-300" size={34} /><p className="mt-2 font-semibold">{element.resource_mapping.name}</p><p className="mt-1 text-xs uppercase text-slate-400">SCORM activity</p></div></div>,
+    ]];
+    return [[element.element_key, <PublishedResource key={`${element.element_key}:${element.resource_mapping.resource_version_id}:${element.resource_mapping.external_url || ''}`} releaseId={releaseId} mapping={element.resource_mapping} previewMode={previewMode} active={!passivePreview} gapBridgeContext={gapBridgeContext} elementContent={element.content_json} onReady={() => markResourceReady(element.element_key)} onMediaTime={(previous, current) => onMediaTime?.(element.element_key, previous, current)} />]];
   }));
   for (const element of screen.elements) {
     const overlay = overlays[element.element_key];
@@ -605,6 +623,7 @@ export default function StudioSessionPlayerPage() {
   const initialPreviewRef = useRef(previewMode ? getCachedSessionPreview(sessionId) : null);
   const playerRef = useRef<HTMLDivElement>(null);
   const enterScreenAtEndRef = useRef(false);
+  const outgoingScreenTimerRef = useRef<number | null>(null);
   const suppressAutoRuntimeRef = useRef(false);
   const previousFullScreenRef = useRef(false);
   const advancePresenterRef = useRef<() => void>(() => undefined);
@@ -633,6 +652,7 @@ export default function StudioSessionPlayerPage() {
     if (cached.preferredScreenId && cached.release.manifest.screens.some((screen) => screen.screen_id === cached.preferredScreenId)) return cached.preferredScreenId;
     return [...cached.release.manifest.screens].sort((a, b) => a.display_order - b.display_order)[0]?.screen_id ?? null;
   });
+  const [outgoingScreenId, setOutgoingScreenId] = useState<number | null>(null);
   const [loading, setLoading] = useState(!initialPreviewRef.current);
   const [error, setError] = useState('');
   const [annotationTool, setAnnotationTool] = useState<PresenterAnnotationTool>('pointer');
@@ -709,14 +729,6 @@ export default function StudioSessionPlayerPage() {
             ?? (screenIdRef.current && data.manifest.screens.some((candidate) => candidate.screen_id === screenIdRef.current)
               ? screenIdRef.current
               : first?.screen_id ?? null);
-        if (previewMode) {
-          let timeoutId = 0;
-          await Promise.race([
-            prepareSessionPreviewCriticalScreen(data, targetScreenId, getStudioResourcePreview).catch(() => undefined),
-            new Promise<void>((resolve) => { timeoutId = window.setTimeout(resolve, 1_500); }),
-          ]);
-          if (timeoutId) window.clearTimeout(timeoutId);
-        }
         setRelease(data);
         setScreenId(targetScreenId);
         if (!audienceMode && requestedChild && childBridge) {
@@ -728,14 +740,6 @@ export default function StudioSessionPlayerPage() {
           });
         }
         if (previewMode) clearCachedSessionPreview(sessionId);
-        if (previewMode) void prepareSessionPreviewResources(data, async (mapping) => {
-          if (['html', 'zip', 'simulation'].includes(mapping.resource_type)) {
-            const launch = await launchStudioResourceVersion(mapping.resource_version_id);
-            if (!launch.launchable || !launch.launch_url) throw new Error(launch.message || 'Resource cannot be prepared.');
-            return { url: resolveAssetUrl(launch.launch_url) || launch.launch_url };
-          }
-          return getStudioResourcePreview(mapping.resource_version_id);
-        }, targetScreenId);
       })
       .catch((requestError) => {
         if (!initialPreviewRef.current) setError(getApiErrorDetails(requestError).message);
@@ -747,6 +751,27 @@ export default function StudioSessionPlayerPage() {
   const visibleScreens = useMemo(() => screens.filter((item) => !studioScreenIsHidden(item.screen_settings_json)), [screens]);
   const currentIndex = screens.findIndex((screen) => screen.screen_id === screenId);
   const screen = currentIndex >= 0 ? screens[currentIndex] : null;
+
+  useEffect(() => {
+    if (!release || !screenId) return;
+    void prepareSessionPreviewResources(
+      release,
+      async (mapping) => {
+        if (['html', 'zip', 'simulation'].includes(mapping.resource_type)) {
+          const launch = previewMode
+            ? await launchStudioResourceVersion(mapping.resource_version_id)
+            : await launchPublishedResource(release.id, mapping.resource_version_id);
+          if (!launch.launchable || !launch.launch_url) throw new Error(launch.message || 'Resource cannot be prepared.');
+          return { url: resolveAssetUrl(launch.launch_url) || launch.launch_url };
+        }
+        return previewMode
+          ? getStudioResourcePreview(mapping.resource_version_id)
+          : previewPublishedResource(release.id, mapping.resource_version_id);
+      },
+      screenId,
+    );
+  }, [previewMode, release, screenId]);
+
   const gapBridges = useMemo(() => [...(release?.manifest.gap_bridges || [])]
     .filter((bridge) => bridge.source_screen_id === screenId)
     .sort((left, right) => left.display_order - right.display_order || left.gap_bridge_id - right.gap_bridge_id), [release, screenId]);
@@ -757,8 +782,10 @@ export default function StudioSessionPlayerPage() {
   const nextVisibleScreen = currentIndex >= 0
     ? screens.slice(currentIndex + 1).find((item) => !studioScreenIsHidden(item.screen_settings_json)) ?? null
     : null;
-  const preparedPreviewScreens = previewMode && currentIndex >= 0
-    ? screens.filter((_, index) => Math.abs(index - currentIndex) <= 1)
+  const preparedScreens = currentIndex >= 0
+    ? screens.filter((candidate, index) => (
+      Math.abs(index - currentIndex) <= 1 || candidate.screen_id === outgoingScreenId
+    ))
     : [];
   const navigateToScreen = useCallback((nextScreenId: number | null) => {
     if (!Number.isInteger(nextScreenId) || nextScreenId === screenIdRef.current) return;
@@ -767,7 +794,20 @@ export default function StudioSessionPlayerPage() {
     const transitionSettings = transition && typeof transition === 'object'
       ? transition as Record<string, unknown>
       : undefined;
-    const updateScreen = () => setScreenId(nextScreenId);
+    const transitionDurationMs = Math.max(
+      240,
+      Math.round((Number(transitionSettings?.duration) || 0.2) * 1000) + 80,
+    );
+    const updateScreen = () => {
+      const currentScreenId = screenIdRef.current;
+      if (outgoingScreenTimerRef.current !== null) window.clearTimeout(outgoingScreenTimerRef.current);
+      setOutgoingScreenId(currentScreenId);
+      setScreenId(nextScreenId);
+      outgoingScreenTimerRef.current = window.setTimeout(() => {
+        setOutgoingScreenId(null);
+        outgoingScreenTimerRef.current = null;
+      }, transitionDurationMs);
+    };
     if (!startStudioSlideTransition(
       updateScreen,
       transitionSettings,
@@ -776,6 +816,10 @@ export default function StudioSessionPlayerPage() {
       presenterSlideRef.current || audienceSlideHostRef.current,
     )) updateScreen();
   }, [screens]);
+
+  useEffect(() => () => {
+    if (outgoingScreenTimerRef.current !== null) window.clearTimeout(outgoingScreenTimerRef.current);
+  }, []);
   const animationTimeline = useMemo(() => buildPresenterAnimationTimeline(screen?.elements ?? []), [screen]);
   const zoomElements = useMemo(() => [...(screen?.elements ?? [])]
     .filter((element) => element.element_type === 'zoom' && element.zoom)
@@ -1874,7 +1918,7 @@ export default function StudioSessionPlayerPage() {
           ) : null}
           <section
             ref={audienceSlideHostRef}
-            className="relative min-h-0 min-w-0 transition-[margin] duration-300"
+            className="relative min-h-0 min-w-0 bg-slate-950 transition-[margin] duration-300"
             style={isTrackedBranchUser && !discoveryItem && (discoveryPanelOpen || materialsOpen || curriculumPreview) ? { marginLeft: 'min(20.25rem, calc(100vw - 7rem))' } : undefined}
             onClick={(event) => {
               if (audienceMode || discoveryItem || annotationTool !== 'pointer') return;
@@ -1896,13 +1940,18 @@ export default function StudioSessionPlayerPage() {
             </div>
           )}
           {!discoveryItem && !loading && release && screen && (
-            <div data-gap-bridge-parent className="h-full w-full transition-transform duration-200" style={{ transform: `scale(${presentationZoom})`, viewTransitionName: presenterMode ? 'none' : 'studio-slide' }}>
-              {previewMode ? preparedPreviewScreens.map((preparedScreen) => {
+            <div data-gap-bridge-parent className="relative h-full w-full overflow-hidden bg-slate-950 transition-transform duration-200" style={{ transform: `scale(${presentationZoom})` }}>
+              {preparedScreens.map((preparedScreen) => {
                 const active = preparedScreen.screen_id === screen.screen_id;
-                return <div key={`${release.id}:${preparedScreen.screen_id}:prepared`} className={`absolute inset-0 ${active ? 'visible' : 'invisible pointer-events-none'}`} aria-hidden={!active}>
-                  <PublishedCanvas releaseId={release.id} screen={preparedScreen} previewMode passivePreview={!active} immersiveViewport={active && (fullScreen || audienceMode)} teacherAnnotations={active ? teacherAnnotations : []} annotationTool={active ? activeAnnotationTool : 'pointer'} annotationColor={annotationColor} annotationWidth={annotationWidth} onAnnotationsChange={active ? setTeacherAnnotations : () => undefined} onZoom={active ? openZoom : undefined} animationTimeline={active ? animationTimeline : undefined} animationStep={active ? animationStep : undefined} playbackCycle={active ? playbackCycle : undefined} animationNavigation={active ? animationNavigation : null} triggeredCueIds={active ? triggeredAnimationCueIds : new Set()} onTriggerElement={active ? triggerAnimationForElement : undefined} onMediaTime={active ? triggerAnimationAtMediaBookmark : undefined} />
+                const outgoing = preparedScreen.screen_id === outgoingScreenId;
+                return <div
+                  key={`${release.id}:${preparedScreen.screen_id}:prepared`}
+                  className={`absolute inset-0 bg-slate-950 transition-opacity duration-200 ${active && !presenterMode ? 'studio-player-transition-screen' : ''} ${active ? 'z-20 opacity-100' : outgoing ? 'z-10 opacity-100 pointer-events-none' : 'z-0 opacity-0 pointer-events-none'}`}
+                  aria-hidden={!active}
+                >
+                  <PublishedCanvas releaseId={release.id} screen={preparedScreen} previewMode={previewMode} passivePreview={!active} immersiveViewport={active && (fullScreen || audienceMode)} teacherAnnotations={active ? teacherAnnotations : []} annotationTool={active ? activeAnnotationTool : 'pointer'} annotationColor={annotationColor} annotationWidth={annotationWidth} onAnnotationsChange={active ? setTeacherAnnotations : () => undefined} onZoom={active ? openZoom : undefined} animationTimeline={active ? animationTimeline : undefined} animationStep={active ? animationStep : undefined} playbackCycle={active ? playbackCycle : undefined} animationNavigation={active ? animationNavigation : null} triggeredCueIds={active ? triggeredAnimationCueIds : new Set()} onTriggerElement={active ? triggerAnimationForElement : undefined} onMediaTime={active ? triggerAnimationAtMediaBookmark : undefined} />
                 </div>;
-              }) : <PublishedCanvas key={`${release.id}:${screen.screen_id}:published:active`} releaseId={release.id} screen={screen} immersiveViewport={fullScreen || audienceMode} teacherAnnotations={teacherAnnotations} annotationTool={activeAnnotationTool} annotationColor={annotationColor} annotationWidth={annotationWidth} onAnnotationsChange={setTeacherAnnotations} onZoom={openZoom} animationTimeline={animationTimeline} animationStep={animationStep} playbackCycle={playbackCycle} animationNavigation={animationNavigation} triggeredCueIds={triggeredAnimationCueIds} onTriggerElement={triggerAnimationForElement} onMediaTime={triggerAnimationAtMediaBookmark} />}
+              })}
             </div>
           )}
           {!discoveryItem && !loading && release && !screen && <div className="grid h-full place-items-center text-slate-600">This release contains no Screens.</div>}
