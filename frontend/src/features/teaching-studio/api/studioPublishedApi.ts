@@ -150,18 +150,78 @@ export const resolvePublishedGapBridge = async (sourceReleaseId: number, gapBrid
     `/studio/published-releases/${sourceReleaseId}/gap-bridges/${gapBridgeId}/resolve`,
   )).data);
 
-export const previewPublishedResource = async (releaseId: number, versionId: number, context?: PublishedGapBridgeContext) =>
-  dataOf<{ url: string }>((await api.get(
-    `/studio/published-releases/${releaseId}/resource-versions/${versionId}/preview`,
-    { params: { fresh: Date.now(), ...gapBridgeParams(context) }, headers: { 'Cache-Control': 'no-cache' } },
-  )).data);
+const PUBLISHED_RESOURCE_PREVIEW_TTL_MS = 4 * 60_000;
+const publishedResourcePreviewCache = new Map<string, {
+  expiresAt: number;
+  promise: Promise<{ url: string }>;
+}>();
 
-export const launchPublishedResource = async (releaseId: number, versionId: number, context?: PublishedGapBridgeContext) =>
-  dataOf<{ launchable: boolean; launch_url?: string; message?: string }>((await api.post(
+const publishedResourcePreviewKey = (
+  releaseId: number,
+  versionId: number,
+  context?: PublishedGapBridgeContext,
+) => `${releaseId}:${versionId}:${context?.sourceReleaseId ?? ''}:${context?.gapBridgeId ?? ''}`;
+
+export const previewPublishedResource = async (releaseId: number, versionId: number, context?: PublishedGapBridgeContext) => {
+  const key = publishedResourcePreviewKey(releaseId, versionId, context);
+  const cached = publishedResourcePreviewCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.promise;
+
+  const promise = api.get(
+    `/studio/published-releases/${releaseId}/resource-versions/${versionId}/preview`,
+    { params: gapBridgeParams(context) },
+  )
+    .then((response) => dataOf<{ url: string }>(response.data))
+    .catch((error) => {
+      publishedResourcePreviewCache.delete(key);
+      throw error;
+    });
+
+  publishedResourcePreviewCache.set(key, {
+    expiresAt: Date.now() + PUBLISHED_RESOURCE_PREVIEW_TTL_MS,
+    promise,
+  });
+  return promise;
+};
+
+type PublishedResourceLaunch = {
+  launchable: boolean;
+  launch_url?: string;
+  message?: string;
+  expires_in_seconds?: number;
+};
+
+const publishedResourceLaunchCache = new Map<string, {
+  expiresAt: number;
+  promise: Promise<PublishedResourceLaunch>;
+}>();
+
+export const launchPublishedResource = async (releaseId: number, versionId: number, context?: PublishedGapBridgeContext) => {
+  const authToken = typeof window === 'undefined' ? '' : localStorage.getItem('token') || '';
+  const key = `${publishedResourcePreviewKey(releaseId, versionId, context)}:${authToken}`;
+  const cached = publishedResourceLaunchCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.promise;
+
+  const promise = api.post(
     `/studio/published-releases/${releaseId}/resource-versions/${versionId}/launch`,
     undefined,
     { params: gapBridgeParams(context) },
-  )).data);
+  )
+    .then((response) => dataOf<PublishedResourceLaunch>(response.data))
+    .then((launch) => {
+      const safeLifetimeMs = Math.max(1_000, (Number(launch.expires_in_seconds) - 30) * 1_000);
+      const entry = publishedResourceLaunchCache.get(key);
+      if (entry) entry.expiresAt = Date.now() + Math.min(240_000, safeLifetimeMs);
+      return launch;
+    })
+    .catch((error) => {
+      publishedResourceLaunchCache.delete(key);
+      throw error;
+    });
+
+  publishedResourceLaunchCache.set(key, { expiresAt: Date.now() + 30_000, promise });
+  return promise;
+};
 
 export const previewPublishedObject = async (releaseId: number, versionId: number, context?: PublishedGapBridgeContext) =>
   dataOf<import('./studioResourcesApi').StudioObjectPreviewDescriptor>((await api.get(
