@@ -96,30 +96,6 @@ const loadAttempt = async (attemptId, user, query = dbQuery) => {
   return { attempt, states };
 };
 
-const releaseContainsVersion = (manifest, versionId) => [
-  ...(manifest?.screens || []),
-  ...(manifest?.gap_bridge_screens || []),
-].some((screen) =>
-  (screen.elements || []).some((element) => Number(element.resource_mapping?.resource_version_id) === versionId));
-
-const assertTeacherReleaseAccess = async (manifest, user) => {
-  if (user.role !== 'teacher') return;
-  const programId = Number(manifest?.session?.program_id);
-  const programSchoolId = Number(manifest?.session?.program_school_id);
-  if (!Number.isInteger(programId)) throw new AppError('Published Session access metadata is incomplete', 409);
-  const memberships = await dbQuery(
-    `SELECT DISTINCT school_id FROM school_memberships
-     WHERE user_id = $1 AND status = 'active' AND role_scope = 'teacher'`, [user.id],
-  );
-  const schoolIds = memberships.rows.map((row) => Number(row.school_id)).filter(Number.isInteger);
-  const ownsProgram = Number.isInteger(programSchoolId) && schoolIds.includes(programSchoolId);
-  const assigned = !ownsProgram && schoolIds.length > 0 && (await dbQuery(
-    `SELECT 1 FROM question_bank_school_assignments
-     WHERE program_id = $1 AND school_id = ANY($2::int[]) LIMIT 1`, [programId, schoolIds],
-  )).rows.length > 0;
-  if (!ownsProgram && !assigned) throw new AppError('Access denied', 403);
-};
-
 export const startScormAttempt = async ({ versionId: rawVersionId, releaseId: rawReleaseId, sourceReleaseId, gapBridgeId, resume = true, user }) => {
   const versionId = parseId(rawVersionId, 'Resource version ID');
   const releaseId = rawReleaseId ? parseId(rawReleaseId, 'Release ID') : null;
@@ -135,22 +111,13 @@ export const startScormAttempt = async ({ versionId: rawVersionId, releaseId: ra
   }
   if (!AUTHOR_ROLES.has(user.role)) {
     if (!releaseId) throw new AppError('A published release is required for learner SCORM launch', 403);
-    if (sourceReleaseId !== undefined || gapBridgeId !== undefined) {
-      await assertPinnedPublishedResourceAccess({
-        releaseId,
-        versionId,
-        sourceReleaseId,
-        gapBridgeId,
-        user,
-      });
-    } else {
-      const release = (await dbQuery(
-        `SELECT id, client_id, manifest_json FROM session_releases WHERE id = $1 AND client_id = $2`,
-        [releaseId, user.client_id],
-      )).rows[0];
-      if (!release || !releaseContainsVersion(release.manifest_json, versionId)) throw new AppError('Published release does not contain this Resource version', 403);
-      await assertTeacherReleaseAccess(release.manifest_json, user);
-    }
+    await assertPinnedPublishedResourceAccess({
+      releaseId,
+      versionId,
+      sourceReleaseId,
+      gapBridgeId,
+      user,
+    });
   }
   const runtime = version.metadata_json?.runtime;
   const scorm = runtime?.scorm;

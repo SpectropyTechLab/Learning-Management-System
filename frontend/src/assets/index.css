@@ -403,12 +403,20 @@
 /* The player keeps both slide snapshots alive during navigation. These rules
    animate the outgoing and incoming faces together instead of animating the
    new slide over an already-unmounted previous slide. */
+.studio-player-transition-screen [data-testid="slide-surface"] {
+  view-transition-name: studio-slide;
+}
+::view-transition {
+  background: #020617;
+}
 ::view-transition-group(studio-slide) {
+  background: #020617;
   perspective: 1600px;
   animation-duration: var(--studio-vt-duration, 700ms);
 }
 ::view-transition-old(studio-slide),
 ::view-transition-new(studio-slide) {
+  background: #020617;
   height: 100%;
   object-fit: contain;
   animation-duration: var(--studio-vt-duration, 700ms);
