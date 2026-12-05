@@ -638,7 +638,7 @@ export default function SlideCanvas({
     const target = event.target;
     if (
       target instanceof Element &&
-      target.closest('button, a, input, textarea, select, iframe, video, audio, [contenteditable="true"], [data-canvas-interactive="true"]')
+      target.closest('img, image, button, a, input, textarea, select, iframe, video, audio, [contenteditable="true"], [data-canvas-interactive="true"]')
     ) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     pendingMoveRef.current = {
@@ -804,11 +804,14 @@ export default function SlideCanvas({
         >
         <div
           data-testid="slide-surface"
-          className={`absolute left-0 top-0 bg-transparent ${allowCanvasOverflow ? 'overflow-visible' : 'overflow-hidden'}`}
+          className={`absolute left-0 top-0 bg-transparent [&_image]:cursor-default [&_img]:cursor-default ${allowCanvasOverflow ? 'overflow-visible' : 'overflow-hidden'}`}
           onPointerDown={beginMarqueeSelection}
           onPointerMove={updateMarqueeSelection}
           onPointerUp={finishMarqueeSelection}
           onPointerCancel={finishMarqueeSelection}
+          onDragStartCapture={(event) => {
+            if (event.target instanceof HTMLImageElement) event.preventDefault();
+          }}
           onClick={(event) => {
             if (suppressClickAfterDragRef.current) {
               suppressClickAfterDragRef.current = false;
