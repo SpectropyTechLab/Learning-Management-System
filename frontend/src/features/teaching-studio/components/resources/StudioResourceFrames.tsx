@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ExternalLink } from 'lucide-react';
 
 interface ResourceFrameProps {
@@ -10,6 +10,7 @@ interface ResourceFrameProps {
   height?: number | null;
   onRuntimeMessage?: (data: Record<string, unknown>) => void;
   onReady?: () => void;
+  active?: boolean;
 }
 
 interface ExternalLinkFrameProps extends ResourceFrameProps {
@@ -49,7 +50,7 @@ function FittedFrameViewport({ width, height, className = '', children }: Fitted
 
   return (
     <div ref={containerRef} className={`flex items-center justify-center overflow-hidden bg-slate-950 ${className}`}>
-      <div className="relative shrink-0 overflow-hidden bg-white" style={fittedSize}>
+      <div className="relative shrink-0 overflow-hidden bg-slate-950" style={fittedSize}>
         {children}
       </div>
     </div>
@@ -101,8 +102,14 @@ export function ExecutableResourceFrame({
   height,
   onRuntimeMessage,
   onReady,
+  active = true,
 }: ResourceFrameProps) {
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const notifyVisibility = useCallback(() => frameRef.current?.contentWindow?.postMessage({
+    source: 'spectropy-player',
+    type: 'STUDIO_RUNTIME_VISIBILITY',
+    active,
+  }, '*'), [active]);
   useEffect(() => {
     if (!onRuntimeMessage) return;
     const receive = (event: MessageEvent) => {
@@ -112,6 +119,9 @@ export function ExecutableResourceFrame({
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
   }, [onRuntimeMessage]);
+  useEffect(() => {
+    notifyVisibility();
+  }, [notifyVisibility]);
   return (
     <FittedFrameViewport width={width} height={height} className={className}>
       <iframe
@@ -119,11 +129,14 @@ export function ExecutableResourceFrame({
         key={frameKey ?? source}
         src={source}
         title={title}
-        className="h-full w-full border-0 bg-white"
+        className="h-full w-full border-0 bg-slate-950"
         sandbox="allow-scripts allow-popups allow-top-navigation-by-user-activation allow-pointer-lock allow-forms allow-modals allow-downloads allow-presentation"
         allow="fullscreen"
         allowFullScreen
-        onLoad={onReady}
+        onLoad={() => {
+          notifyVisibility();
+          onReady?.();
+        }}
       />
     </FittedFrameViewport>
   );

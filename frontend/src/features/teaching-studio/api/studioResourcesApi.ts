@@ -312,11 +312,43 @@ export const createStudioResourceVersion = async (
   return result;
 };
 
-export const launchStudioResourceVersion = async (versionId: number) =>
-  dataOf<StudioResourceLaunch>((await api.post(`/studio/resource-versions/${versionId}/launch`)).data);
+const studioResourceLaunchCache = new Map<string, {
+  expiresAt: number;
+  promise: Promise<StudioResourceLaunch>;
+}>();
 
-export const startStudioScormAttempt = async (versionId: number, releaseId?: number, gapBridgeContext?: { sourceReleaseId: number; gapBridgeId: number }) =>
-  dataOf<StudioScormAttempt>((await api.post('/studio/scorm/attempts', {
+export const launchStudioResourceVersion = async (versionId: number) => {
+  const authToken = typeof window === 'undefined' ? '' : localStorage.getItem('token') || '';
+  const key = `${versionId}:${authToken}`;
+  const cached = studioResourceLaunchCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.promise;
+
+  const promise = api.post(`/studio/resource-versions/${versionId}/launch`)
+    .then((response) => dataOf<StudioResourceLaunch>(response.data))
+    .then((launch) => {
+      const safeLifetimeMs = Math.max(1_000, (Number(launch.expires_in_seconds) - 30) * 1_000);
+      const entry = studioResourceLaunchCache.get(key);
+      if (entry) entry.expiresAt = Date.now() + Math.min(240_000, safeLifetimeMs);
+      return launch;
+    })
+    .catch((error) => {
+      studioResourceLaunchCache.delete(key);
+      throw error;
+    });
+
+  studioResourceLaunchCache.set(key, { expiresAt: Date.now() + 30_000, promise });
+  return promise;
+};
+
+const scormAttemptRequestCache = new Map<string, Promise<StudioScormAttempt>>();
+
+export const startStudioScormAttempt = async (versionId: number, releaseId?: number, gapBridgeContext?: { sourceReleaseId: number; gapBridgeId: number }) => {
+  const authToken = typeof window === 'undefined' ? '' : localStorage.getItem('token') || '';
+  const key = `${authToken}:${versionId}:${releaseId ?? ''}:${gapBridgeContext?.sourceReleaseId ?? ''}:${gapBridgeContext?.gapBridgeId ?? ''}`;
+  const cached = scormAttemptRequestCache.get(key);
+  if (cached) return cached;
+
+  const request = api.post('/studio/scorm/attempts', {
     resource_version_id: versionId,
     release_id: releaseId,
     ...(gapBridgeContext ? {
@@ -324,7 +356,16 @@ export const startStudioScormAttempt = async (versionId: number, releaseId?: num
       gap_bridge_id: gapBridgeContext.gapBridgeId,
     } : {}),
     resume: true,
-  })).data);
+  })
+    .then((response) => dataOf<StudioScormAttempt>(response.data))
+    .catch((error) => {
+      window.setTimeout(() => scormAttemptRequestCache.delete(key), 2_000);
+      throw error;
+    });
+  scormAttemptRequestCache.set(key, request);
+  window.setTimeout(() => scormAttemptRequestCache.delete(key), 30_000);
+  return request;
+};
 
 export const commitStudioScormAttempt = async (
   attemptId: number,

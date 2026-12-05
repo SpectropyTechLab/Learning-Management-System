@@ -75,7 +75,7 @@ test('Session Player uses responsive teacher controls and touch-sized navigation
   assert.match(player, /Collapse presentation controls/);
   assert.match(player, /Show presentation controls/);
   assert.match(player, /isTrackedBranchUser \|\| fullScreen/);
-  assert.match(player, /annotationTool=\{activeAnnotationTool\}/);
+  assert.match(player, /annotationTool=\{active \? activeAnnotationTool : 'pointer'\}/);
   assert.match(player, /aria-label="Choose ink colour"/);
   assert.match(player, /min-h-11 touch-manipulation/);
   assert.match(layout, /100dvh/);

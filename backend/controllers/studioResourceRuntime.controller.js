@@ -125,7 +125,15 @@ export const serveRuntimeAsset = async (req, res) => {
   // ERR_BLOCKED_BY_RESPONSE.NotSameOrigin in browser developer tools.
   res.removeHeader('X-Frame-Options');
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-  res.setHeader('Cache-Control', 'private, no-store');
+  // These tokenized URLs address immutable versioned files. Cache privately
+  // for less than the token lifetime so repeated navigation does not fetch the
+  // same package assets from storage again.
+  const configuredTokenSeconds = Number(process.env.STUDIO_RUNTIME_TOKEN_SECONDS || 300);
+  const runtimeCacheSeconds = Math.max(0, Math.min(
+    240,
+    (Number.isFinite(configuredTokenSeconds) ? configuredTokenSeconds : 300) - 30,
+  ));
+  res.setHeader('Cache-Control', `private, max-age=${runtimeCacheSeconds}, immutable`);
   res.setHeader('Referrer-Policy', 'no-referrer');
   if (req.headers?.origin === 'null') res.setHeader('Access-Control-Allow-Origin', 'null');
   try {
@@ -180,7 +188,16 @@ export const serveRuntimeAsset = async (req, res) => {
       window.addEventListener('pointerleave',function(){send('STUDIO_RUNTIME_POINTER',{point:null})},true);
       window.addEventListener('message',function(event){
         var data=event.data||{};
-        if(data.source!=='spectropy-player'||data.type!=='STUDIO_RUNTIME_COMMAND')return;
+        if(data.source!=='spectropy-player')return;
+        if(data.type==='STUDIO_RUNTIME_VISIBILITY'){
+          var active=data.active!==false;
+          document.documentElement.style.animationPlayState=active?'running':'paused';
+          Array.prototype.forEach.call(document.getAnimations?document.getAnimations():[],function(animation){try{active?animation.play():animation.pause()}catch(e){}});
+          Array.prototype.forEach.call(document.querySelectorAll('video,audio'),function(media){try{if(!active)media.pause()}catch(e){}});
+          window.dispatchEvent(new CustomEvent(active?'spectropy:activate':'spectropy:deactivate'));
+          return;
+        }
+        if(data.type!=='STUDIO_RUNTIME_COMMAND')return;
         var direction=data.direction==='previous'?'previous':'next';
         var before=controls(direction);
         if(before.length&&before.every(disabled)){send('STUDIO_RUNTIME_BOUNDARY',{direction:direction});return;}

@@ -791,7 +791,7 @@ export default function SlideCanvas({
   return (
     <div
       ref={containerRef}
-      className={`flex h-full min-h-[240px] w-full ${canvasNeedsScrolling ? 'items-start justify-start' : 'items-center justify-center'} ${transitionRunning ? 'overflow-hidden' : canvasNeedsScrolling ? 'overflow-auto' : 'overflow-hidden'} ${immersiveViewport ? 'rounded-none bg-blue-50 p-0' : `rounded-xl bg-slate-200 ${compactViewport ? 'p-1' : 'p-2'}`}`}
+      className={`flex h-full min-h-[240px] w-full ${canvasNeedsScrolling ? 'items-start justify-start' : 'items-center justify-center'} ${transitionRunning ? 'overflow-hidden' : canvasNeedsScrolling ? 'overflow-auto' : 'overflow-hidden'} ${immersiveViewport || compactViewport ? 'rounded-none bg-transparent p-0' : 'rounded-xl bg-slate-200 p-2'}`}
       data-testid="slide-viewport"
     >
       {scale > 0 && (
