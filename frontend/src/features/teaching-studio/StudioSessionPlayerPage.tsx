@@ -24,6 +24,7 @@ import {
   buildPresenterAnimationTimeline,
   CLICKER_SHORTCUT_GROUPS,
   clickerNavigationAction,
+  clickerNavigationActionFromInput,
   presenterDiagramVisibleNodes,
   presenterComponentBuildState,
   presenterElementPlaybackState,
@@ -645,6 +646,9 @@ export default function StudioSessionPlayerPage() {
   const latestLiveAnnotationRef = useRef<AuthorDrawingStroke | null>(null);
   const pausedParentMediaRef = useRef<HTMLMediaElement[]>([]);
   const gapBridgeReturnFocusRef = useRef<HTMLElement | null>(null);
+  const focusedRuntimeWindowRef = useRef<Window | null>(null);
+  const inactiveRuntimeWindowsRef = useRef<WeakSet<Window>>(new WeakSet());
+  const bypassActiveRuntimeDirectionRef = useRef<'next' | 'previous' | null>(null);
   const [release, setRelease] = useState<PublishedRelease | null>(() => initialPreviewRef.current?.release ?? null);
   const [screenId, setScreenId] = useState<number | null>(() => {
     const cached = initialPreviewRef.current;
@@ -960,6 +964,8 @@ export default function StudioSessionPlayerPage() {
 
   useEffect(() => {
     if (!screen) return;
+    focusedRuntimeWindowRef.current = null;
+    inactiveRuntimeWindowsRef.current = new WeakSet();
     if (suppressAutoRuntimeRef.current) {
       suppressAutoRuntimeRef.current = false;
       setActiveRuntimeElement(null);
@@ -982,6 +988,16 @@ export default function StudioSessionPlayerPage() {
     const syncFullScreen = () => setFullScreen(document.fullscreenElement === playerRef.current);
     document.addEventListener('fullscreenchange', syncFullScreen);
     return () => document.removeEventListener('fullscreenchange', syncFullScreen);
+  }, []);
+
+  useEffect(() => {
+    const releaseRuntimeFocus = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof HTMLIFrameElement && playerRef.current?.contains(target)) return;
+      focusedRuntimeWindowRef.current = null;
+    };
+    window.addEventListener('pointerdown', releaseRuntimeFocus, true);
+    return () => window.removeEventListener('pointerdown', releaseRuntimeFocus, true);
   }, []);
 
   useEffect(() => {
@@ -1158,9 +1174,12 @@ export default function StudioSessionPlayerPage() {
       return;
     }
     if (activeRuntimeElement) {
-      const frame = playerRef.current?.querySelector<HTMLIFrameElement>('[data-active-runtime] iframe');
-      frame?.contentWindow?.postMessage({ source: 'spectropy-player', type: 'STUDIO_RUNTIME_COMMAND', direction: 'next' }, '*');
-      return;
+      if (bypassActiveRuntimeDirectionRef.current === 'next') bypassActiveRuntimeDirectionRef.current = null;
+      else {
+        const frame = playerRef.current?.querySelector<HTMLIFrameElement>('[data-active-runtime] iframe');
+        frame?.contentWindow?.postMessage({ source: 'spectropy-player', type: 'STUDIO_RUNTIME_COMMAND', direction: 'next' }, '*');
+        return;
+      }
     }
     if (document.fullscreenElement && document.fullscreenElement !== playerRef.current) {
       void document.exitFullscreen();
@@ -1239,9 +1258,12 @@ export default function StudioSessionPlayerPage() {
       return;
     }
     if (activeRuntimeElement) {
-      const frame = playerRef.current?.querySelector<HTMLIFrameElement>('[data-active-runtime] iframe');
-      frame?.contentWindow?.postMessage({ source: 'spectropy-player', type: 'STUDIO_RUNTIME_COMMAND', direction: 'previous' }, '*');
-      return;
+      if (bypassActiveRuntimeDirectionRef.current === 'previous') bypassActiveRuntimeDirectionRef.current = null;
+      else {
+        const frame = playerRef.current?.querySelector<HTMLIFrameElement>('[data-active-runtime] iframe');
+        frame?.contentWindow?.postMessage({ source: 'spectropy-player', type: 'STUDIO_RUNTIME_COMMAND', direction: 'previous' }, '*');
+        return;
+      }
     }
     if (document.fullscreenElement && document.fullscreenElement !== playerRef.current) {
       void document.exitFullscreen();
@@ -1382,8 +1404,23 @@ export default function StudioSessionPlayerPage() {
 
   useEffect(() => {
     const receiveRuntimeClicker = (event: MessageEvent) => {
-      const data = event.data as { source?: string; type?: string; key?: string; point?: { x: number; y: number } | null } | null;
+      const data = event.data as { source?: string; type?: string; key?: string; code?: string; direction?: string; point?: { x: number; y: number } | null } | null;
       if (data?.source !== 'spectropy-runtime') return;
+      const runtimeFrame = Array.from(playerRef.current?.querySelectorAll<HTMLIFrameElement>('iframe') ?? [])
+        .find((candidate) => candidate.contentWindow === event.source);
+      const runtimeWindow = runtimeFrame?.contentWindow ?? null;
+      if (!runtimeWindow) return;
+      if (data.type === 'STUDIO_RUNTIME_FOCUS') {
+        focusedRuntimeWindowRef.current = runtimeWindow;
+        inactiveRuntimeWindowsRef.current.delete(runtimeWindow);
+        return;
+      }
+      if (data.type === 'STUDIO_RUNTIME_BLUR') {
+        inactiveRuntimeWindowsRef.current.add(runtimeWindow);
+        if (focusedRuntimeWindowRef.current === runtimeWindow) focusedRuntimeWindowRef.current = null;
+        setActiveRuntimeElement(null);
+        return;
+      }
       if (data.type === 'STUDIO_RUNTIME_POINTER') {
         if (!presenterMode || annotationTool !== 'pointer') return;
         if (!data.point) {
@@ -1391,26 +1428,47 @@ export default function StudioSessionPlayerPage() {
           return;
         }
         const host = presenterSlideRef.current;
-        const frame = Array.from(playerRef.current?.querySelectorAll('iframe') ?? [])
-          .find((candidate) => candidate.contentWindow === event.source);
-        if (!host || !frame) return;
+        if (!host || !runtimeFrame) return;
         const surface = host.querySelector<HTMLElement>('[data-testid="slide-surface"]');
         if (!surface) return;
         const surfaceBounds = surface.getBoundingClientRect();
-        const frameBounds = frame.getBoundingClientRect();
+        const frameBounds = runtimeFrame.getBoundingClientRect();
         const x = (frameBounds.left + data.point.x * frameBounds.width - surfaceBounds.left) / Math.max(1, surfaceBounds.width);
         const y = (frameBounds.top + data.point.y * frameBounds.height - surfaceBounds.top) / Math.max(1, surfaceBounds.height);
         publishPointerPoint(x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { x, y } : null);
         return;
       }
       if (data.type === 'STUDIO_RUNTIME_COMPLETE') {
+        inactiveRuntimeWindowsRef.current.add(runtimeWindow);
+        if (focusedRuntimeWindowRef.current === runtimeWindow) focusedRuntimeWindowRef.current = null;
         if (document.fullscreenElement) void document.exitFullscreen();
         setActiveRuntimeElement(null);
         return;
       }
+      if (data.type === 'STUDIO_RUNTIME_BOUNDARY') {
+        const direction = data.direction === 'previous' ? 'previous' : 'next';
+        inactiveRuntimeWindowsRef.current.add(runtimeWindow);
+        if (focusedRuntimeWindowRef.current === runtimeWindow) focusedRuntimeWindowRef.current = null;
+        if (activeRuntimeElement) bypassActiveRuntimeDirectionRef.current = direction;
+        setActiveRuntimeElement(null);
+        window.requestAnimationFrame(() => {
+          if (direction === 'previous') retreatPresenterRef.current();
+          else advancePresenterRef.current();
+        });
+        return;
+      }
       if (data.type !== 'STUDIO_CLICKER_INPUT') return;
-      if (['ArrowLeft', 'PageUp', 'Backspace'].includes(String(data.key))) retreatPresenter();
-      else if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(String(data.key))) advancePresenter();
+      const action = clickerNavigationActionFromInput({ key: String(data.key || ''), code: String(data.code || '') });
+      if (!action) return;
+      const runtimeHasFocus = !inactiveRuntimeWindowsRef.current.has(runtimeWindow)
+        && (focusedRuntimeWindowRef.current === runtimeWindow || document.activeElement === runtimeFrame);
+      if (runtimeHasFocus) {
+        focusedRuntimeWindowRef.current = runtimeWindow;
+        runtimeWindow.postMessage({ source: 'spectropy-player', type: 'STUDIO_RUNTIME_COMMAND', direction: action }, '*');
+        return;
+      }
+      if (action === 'previous') retreatPresenterRef.current();
+      else advancePresenterRef.current();
     };
     window.addEventListener('message', receiveRuntimeClicker);
     return () => window.removeEventListener('message', receiveRuntimeClicker);
@@ -1463,6 +1521,13 @@ export default function StudioSessionPlayerPage() {
       if (event.key === 'Escape' && shortcutGuideOpen) {
         event.preventDefault();
         setShortcutGuideOpen(false);
+        return;
+      }
+      if (event.key === 'Escape' && focusedRuntimeWindowRef.current) {
+        inactiveRuntimeWindowsRef.current.add(focusedRuntimeWindowRef.current);
+        focusedRuntimeWindowRef.current = null;
+        setActiveRuntimeElement(null);
+        event.preventDefault();
         return;
       }
       if (materialsOpen) return;

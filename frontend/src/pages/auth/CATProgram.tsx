@@ -257,15 +257,15 @@ const Programcatalyst = () => {
                     <svg viewBox="0 0 250 180" className="w-full h-full drop-shadow-lg">
                        {/* Base - Part Tests */}
                        <motion.path d="M20 170 L220 170 L190 120 L50 120 Z" fill="#bbf7d0" stroke="#16a34a" strokeWidth="1" initial={{opacity:0, y:20}} animate={{opacity:1, y:0}} transition={{delay:0.2}} />
-                       <motion.text x="120" y="155" fontSize="12" fill="#166534" fontWeight="800" textAnchor="middle" initial={{opacity:0}} animate={{opacity:1}} transition={{delay:0.3}}>PART TESTS</motion.text>
+                       <motion.text x="120" y="155" fontSize="12" fill="#166534" fontWeight="800" textAnchor="middle" initial={{opacity:0}} animate={{opacity:1}} transition={{delay:0.3}}>8 PART TESTS</motion.text>
                        
-                       {/* Middle - Unit Tests */}
+                       {/* Middle - Grand Tests */}
                        <motion.path d="M55 115 L185 115 L160 70 L80 70 Z" fill="#4ade80" stroke="#15803d" strokeWidth="1" initial={{opacity:0, y:20}} animate={{opacity:1, y:0}} transition={{delay:0.4}} />
-                       <motion.text x="120" y="100" fontSize="12" fill="#064e3b" fontWeight="800" textAnchor="middle" initial={{opacity:0}} animate={{opacity:1}} transition={{delay:0.5}}>UNIT TESTS</motion.text>
+                       <motion.text x="120" y="100" fontSize="12" fill="#064e3b" fontWeight="800" textAnchor="middle" initial={{opacity:0}} animate={{opacity:1}} transition={{delay:0.5}}>2 GRAND TESTS</motion.text>
                        
                        {/* Top - Grand Test */}
                        <motion.path d="M85 65 L155 65 L120 10 Z" fill="#166534" stroke="#14532d" strokeWidth="1" initial={{opacity:0, y:20}} animate={{opacity:1, y:0}} transition={{delay:0.6}} />
-                       <motion.text x="120" y="50" fontSize="10" fill="white" fontWeight="800" textAnchor="middle" initial={{opacity:0}} animate={{opacity:1}} transition={{delay:0.7}}>GRAND</motion.text>
+                       <motion.text x="120" y="50" fontSize="10" fill="white" fontWeight="800" textAnchor="middle" initial={{opacity:0}} animate={{opacity:1}} transition={{delay:0.7}}>10 TESTS</motion.text>
                     </svg>
                  </div>
               </div>
@@ -395,7 +395,7 @@ const Programcatalyst = () => {
       "Designed to help schools deliver stronger day-to-day learning continuity.",
     ],
     [
-      "Assessment engine uses a structured mix of part tests, unit tests, and grand tests.",
+      "Assessment engine uses 8 part tests and 2 grand tests.",
       "Focus remains on single-correct MCQ practice aligned to advanced preparation.",
       "Supports both offline OMR and online tab-based exam delivery.",
     ],

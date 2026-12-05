@@ -144,8 +144,12 @@ export const getCourseContent = async (req, res) => {
       return res.status(access.status).json({ error: access.error });
     }
 
+    const isCourseOwnedByRequestClient =
+      Boolean(req.user?.client_id)
+      && Number(access.course?.client_id) === Number(req.user?.client_id);
     const shouldLimitToEntitledBranch =
       access.course?.is_entitled_platform_course === true
+      && !isCourseOwnedByRequestClient
       && req.user?.role !== 'super_admin'
       && Boolean(req.user?.client_id);
     const rows = shouldLimitToEntitledBranch

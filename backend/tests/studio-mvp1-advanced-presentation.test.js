@@ -27,8 +27,22 @@ test('runtime HTML bridge forwards clicker input and completion without authorin
   assert.match(controller, /STUDIO_CLICKER_INPUT/);
   assert.match(controller, /STUDIO_RUNTIME_COMMAND/);
   assert.match(controller, /STUDIO_RUNTIME_COMPLETE/);
+  assert.match(controller, /STUDIO_RUNTIME_FOCUS/);
+  assert.match(controller, /STUDIO_RUNTIME_BLUR/);
+  assert.match(controller, /STUDIO_RUNTIME_BOUNDARY/);
+  assert.match(controller, /event\.preventDefault\(\);event\.stopImmediatePropagation\(\)/);
   assert.match(controller, /STUDIO_RUNTIME_POINTER/);
   assert.match(controller, /spectropy:complete/);
+});
+
+test('focused simulation owns clicker navigation until completion or boundary', () => {
+  const player = read('../../frontend/src/features/teaching-studio/StudioSessionPlayerPage.tsx');
+  assert.match(player, /focusedRuntimeWindowRef/);
+  assert.match(player, /inactiveRuntimeWindowsRef/);
+  assert.match(player, /document\.activeElement === runtimeFrame/);
+  assert.match(player, /runtimeWindow\.postMessage\(\{ source: 'spectropy-player', type: 'STUDIO_RUNTIME_COMMAND', direction: action \}/);
+  assert.match(player, /data\.type === 'STUDIO_RUNTIME_BOUNDARY'/);
+  assert.match(player, /clickerNavigationActionFromInput/);
 });
 
 test('embedded object routes protect both author and published preview paths', () => {
