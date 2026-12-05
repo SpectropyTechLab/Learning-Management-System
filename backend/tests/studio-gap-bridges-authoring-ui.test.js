@@ -92,3 +92,20 @@ test('Insert ribbon and Screen navigator keep Gap Bridge children outside linear
   assert.match(editor, /Child ·/);
   assert.match(editor, /Remove a child Screen from its parent Gap Bridge panel/);
 });
+
+test('Screen navigator opens external Gap Bridges as release-specific read-only views', () => {
+  assert.match(editor, /const screenBridges = gapBridgesBySource\[screenId\] \|\| \[\]/);
+  assert.match(editor, /openExternalGapBridge/);
+  assert.match(editor, /externalGapBridgeView\?\.bridgeId === bridge\.id/);
+  assert.match(editor, /External · Unavailable/);
+  assert.match(editor, /External published Screen/);
+  assert.match(editor, /View only/);
+  assert.match(editor, /studio-editor-canvas-stage/);
+  assert.match(editor, /studio-editor-status-bar/);
+  assert.match(editor, /editorReadOnly = workflowReadOnly \|\| Boolean\(externalGapBridgeView\)/);
+  assert.doesNotMatch(editor, /tabs\.filter\(\(tab\) => tab\.id === 'gap-bridge'\)/);
+  assert.match(editor, /workflowStatus && workflowReadOnly/);
+  assert.match(editor, /studio\/player\/\$\{externalGapBridgeView\.target\.session_id\}\/releases/);
+  assert.match(editor, /&embed=1/);
+  assert.match(editor, /Return to source Screen/);
+});

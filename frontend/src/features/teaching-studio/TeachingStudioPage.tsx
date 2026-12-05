@@ -18,6 +18,7 @@ import {
   Eye,
   EyeOff,
   Eraser,
+  ExternalLink,
   Focus,
   FileUp,
   FileText,
@@ -81,6 +82,7 @@ import {
   listStudioGapBridges,
   updateStudioGapBridge,
   type StudioGapBridge,
+  type StudioGapBridgeExternalTarget,
 } from './api/studioGapBridgesApi';
 import StudioShell from './components/StudioShell';
 import StudioLayoutGallery from './components/StudioLayoutGallery';
@@ -552,6 +554,11 @@ export default function TeachingStudioPage() {
   const [layoutGalleryOpen, setLayoutGalleryOpen] = useState(false);
   const [zoomDialogMode, setZoomDialogMode] = useState<StudioZoomMode | null>(null);
   const [selectedGapBridgeId, setSelectedGapBridgeId] = useState<number | null>(null);
+  const [externalGapBridgeView, setExternalGapBridgeView] = useState<{
+    bridgeId: number;
+    name: string;
+    target: StudioGapBridgeExternalTarget;
+  } | null>(null);
   const [gapBridgeRibbonVisible, setGapBridgeRibbonVisible] = useState(false);
   const [gapBridgeCommand, setGapBridgeCommand] = useState<{
     action: 'add-new' | 'select-existing' | 'preview' | 'delete';
@@ -635,6 +642,7 @@ export default function TeachingStudioPage() {
   }, [selectedElementId]);
   useEffect(() => {
     setAnimationPreview(null);
+    setExternalGapBridgeView(null);
   }, [selectedScreenId]);
   const [activeRibbonTab, setActiveRibbonTab] = useState<StudioRibbonTabId>('home');
   const [shapePointTarget, setShapePointTarget] = useState<string | null>(null);
@@ -900,7 +908,9 @@ export default function TeachingStudioPage() {
   const editorViewportRef = useRef<HTMLDivElement>(null);
   const [revisionPromptOpen, setRevisionPromptOpen] = useState(false);
   const [startingRevision, setStartingRevision] = useState(false);
-  const editorReadOnly = !workflowStatus || !['draft', 'rejected'].includes(workflowStatus.status);
+  const workflowReadOnly =
+    !workflowStatus || !['draft', 'rejected'].includes(workflowStatus.status);
+  const editorReadOnly = workflowReadOnly || Boolean(externalGapBridgeView);
   const canStartRevision = Boolean(
     workflowStatus && ['submitted', 'approved', 'published'].includes(workflowStatus.status),
   );
@@ -1074,6 +1084,7 @@ export default function TeachingStudioPage() {
     setScreenList({ session_revision_no: 0, screens: [] });
     setGapBridgesBySource({});
     setSelectedGapBridgeId(null);
+    setExternalGapBridgeView(null);
     setGapBridgeRibbonVisible(false);
     setSelectedScreen(null);
     setLoadingScreen(Boolean(sessionId));
@@ -1219,6 +1230,7 @@ export default function TeachingStudioPage() {
       if (!saved) return;
     }
     setError(null);
+    setExternalGapBridgeView(null);
     setSelectedGapBridgeId(null);
     setGapBridgeRibbonVisible(false);
     setSearchParams({ screen: String(screenId) }, { replace: true });
@@ -1242,6 +1254,7 @@ export default function TeachingStudioPage() {
   const openGapBridgeChild = async (bridge: StudioGapBridge) => {
     if (bridge.target_kind !== 'child') return;
     if (hasUnsavedChanges && !(await saveDraftRef.current('navigation'))) return;
+    setExternalGapBridgeView(null);
     setSelectedGapBridgeId(bridge.id);
     setGapBridgeRibbonVisible(true);
     setActiveRibbonTab('gap-bridge');
@@ -1252,6 +1265,31 @@ export default function TeachingStudioPage() {
     } else {
       setSearchParams({ screen: String(childScreenId) }, { replace: true });
     }
+  };
+
+  const openExternalGapBridge = async (bridge: StudioGapBridge) => {
+    if (bridge.target_kind !== 'external') return;
+    const target = bridge.target as StudioGapBridgeExternalTarget;
+    if (!target.available || !target.release_number) {
+      toast.error('This external Gap Bridge target is unavailable in the latest published release.');
+      return;
+    }
+    if (hasUnsavedChanges && !(await saveDraftRef.current('navigation'))) return;
+    setSelectedGapBridgeId(bridge.id);
+    setExternalGapBridgeView({
+      bridgeId: bridge.id,
+      name: bridge.name,
+      target,
+    });
+    setGapBridgeRibbonVisible(true);
+    setActiveRibbonTab('gap-bridge');
+    setRightPanelOpen(false);
+    setPanel(null);
+    setAnimationPreview(null);
+    setSelectedElementId(null);
+    setSelectedElementIds([]);
+    setSelectedLayoutSlotId(null);
+    setElementContextMenu(null);
   };
 
   const updateGapBridgeSessionRevision = useCallback((revisionNo: number) => {
@@ -7146,7 +7184,7 @@ export default function TeachingStudioPage() {
                 id: 'gap-bridge-pane',
                 label: 'Gap Bridge Pane',
                 icon: <ListOrdered size={17} />,
-                disabled: !selectedGapBridgeSourceId,
+                disabled: !selectedGapBridgeSourceId || Boolean(externalGapBridgeView),
                 active: rightPanelOpen && panel === 'gap-bridges',
                 onExecute: () => {
                   setPanel('gap-bridges');
@@ -10393,7 +10431,7 @@ export default function TeachingStudioPage() {
           collapsed={ribbonCollapsed}
           onToggleCollapsed={() => setRibbonCollapsed((collapsed) => !collapsed)}
         />
-        {workflowStatus && editorReadOnly && (
+        {workflowStatus && workflowReadOnly && (
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm text-blue-900">
             <span>
               <strong className="capitalize">{workflowStatus.status}</strong> Sessions are
@@ -10503,9 +10541,7 @@ export default function TeachingStudioPage() {
                       if (!screen) return null;
                       const selected = selectedScreenIds.includes(screenId);
                       const active = selectedScreenId === screenId;
-                      const childBridges = (gapBridgesBySource[screenId] || []).filter(
-                        (bridge) => bridge.target_kind === 'child',
-                      );
+                      const screenBridges = gapBridgesBySource[screenId] || [];
                       return (
                         <div key={screenId} className="space-y-1">
                           <div
@@ -10546,26 +10582,42 @@ export default function TeachingStudioPage() {
                               <button type="button" title="Drag Screen to reorder" aria-label={`Drag Screen ${index + 1} to reorder`} onPointerDown={(event) => { event.preventDefault(); setDraggingScreenId(screenId); reorderIdsRef.current = reorderIds; event.currentTarget.setPointerCapture(event.pointerId); }} className="grid h-7 w-8 touch-none place-items-center rounded text-slate-500 hover:bg-slate-100"><GripVertical size={17} /></button>
                             </div>}
                           </div>
-                          {childBridges.map((bridge) => {
-                            const childTitle =
-                              'title' in bridge.target ? bridge.target.title : null;
-                            const childSelected = selectedScreenId === bridge.target.screen_id;
+                          {screenBridges.map((bridge) => {
+                            const externalTarget = bridge.target_kind === 'external'
+                              ? bridge.target as StudioGapBridgeExternalTarget
+                              : null;
+                            const targetTitle = bridge.target_kind === 'child'
+                              ? ('title' in bridge.target ? bridge.target.title : null)
+                              : externalTarget?.screen_title;
+                            const bridgeSelected = bridge.target_kind === 'child'
+                              ? selectedScreenId === bridge.target.screen_id && !externalGapBridgeView
+                              : externalGapBridgeView?.bridgeId === bridge.id;
+                            const unavailable = bridge.target_kind === 'external' && !externalTarget?.available;
                             return (
                               <div
                                 key={bridge.id}
-                                className={`ml-4 flex w-[calc(100%-1rem)] items-center rounded-lg border transition ${childSelected ? 'border-blue-600 bg-blue-50 text-blue-950' : 'border-blue-200 bg-white text-slate-700 hover:bg-blue-50'}`}
+                                className={`ml-4 flex w-[calc(100%-1rem)] items-center rounded-lg border transition ${bridgeSelected ? 'border-blue-600 bg-blue-50 text-blue-950' : unavailable ? 'border-slate-200 bg-slate-50 text-slate-400' : 'border-blue-200 bg-white text-slate-700 hover:bg-blue-50'}`}
                               >
                                 <button
                                   type="button"
-                                  onClick={() => openGapBridgeChild(bridge)}
-                                  aria-current={childSelected ? 'page' : undefined}
+                                  disabled={unavailable}
+                                  onClick={() => bridge.target_kind === 'child'
+                                    ? void openGapBridgeChild(bridge)
+                                    : void openExternalGapBridge(bridge)}
+                                  aria-current={bridgeSelected ? 'page' : undefined}
                                   className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left text-[11px]"
                                 >
-                                  <GitBranch size={13} className="shrink-0 text-blue-900" />
+                                  {bridge.target_kind === 'child'
+                                    ? <GitBranch size={13} className="shrink-0 text-blue-900" />
+                                    : <ExternalLink size={13} className="shrink-0 text-indigo-700" />}
                                   <span className="min-w-0 flex-1">
                                     <span className="block truncate font-bold">{bridge.name}</span>
                                     <span className="block truncate text-[9px] text-slate-500">
-                                      Child · {childTitle || 'Untitled child Screen'}
+                                      {bridge.target_kind === 'child'
+                                        ? `Child · ${targetTitle || 'Untitled child Screen'}`
+                                        : unavailable
+                                          ? 'External · Unavailable'
+                                          : `External · ${targetTitle || 'Published Screen'} · v${externalTarget?.release_number ?? '—'}`}
                                     </span>
                                   </span>
                                 </button>
@@ -10603,6 +10655,42 @@ export default function TeachingStudioPage() {
             }}
           >
             <div className="min-h-0 flex-1">
+              {externalGapBridgeView ? (
+                <section
+                  className="studio-editor-canvas-stage relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-300 bg-slate-200 shadow-sm"
+                  aria-label="External Gap Bridge view"
+                >
+                  <div className="relative min-h-0 flex-1">
+                    <div className="studio-editor-slide-frame absolute inset-3 overflow-hidden">
+                      <iframe
+                        key={`${externalGapBridgeView.target.release_number}-${externalGapBridgeView.target.screen_id}`}
+                        src={`/studio/player/${externalGapBridgeView.target.session_id}/releases/${externalGapBridgeView.target.release_number}?screen=${externalGapBridgeView.target.screen_id}&embed=1`}
+                        title={`External Gap Bridge: ${externalGapBridgeView.name}`}
+                        allow="autoplay; fullscreen"
+                        className="h-full w-full border-0 bg-slate-200"
+                      />
+                    </div>
+                  </div>
+                  <footer className="studio-editor-status-bar flex h-8 shrink-0 items-center justify-between gap-3 border-t border-slate-300 bg-white/95 px-2 text-[11px] text-slate-600">
+                    <span className="min-w-0 truncate px-1" title={externalGapBridgeView.name}>
+                      {externalGapBridgeView.name} · External published Screen · View only
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExternalGapBridgeView(null);
+                        setSelectedGapBridgeId(null);
+                        setGapBridgeRibbonVisible(false);
+                        setActiveRibbonTab('home');
+                      }}
+                      className="inline-flex h-6 shrink-0 items-center gap-1 rounded border border-slate-300 bg-white px-2 text-[10px] font-semibold text-blue-900 hover:bg-blue-50"
+                    >
+                      <ArrowLeft size={13} />
+                      Return to source Screen
+                    </button>
+                  </footer>
+                </section>
+              ) : (
               <BlankScreenCanvas
                 screen={selectedScreen}
                 screenTitle={selectedScreen ? screenDisplayTitle(selectedScreen) : undefined}
@@ -10729,6 +10817,7 @@ export default function TeachingStudioPage() {
                 }
                 onDropFiles={editorReadOnly ? undefined : addDroppedFiles}
               />
+              )}
             </div>
             {externalPasteOptions ? (
               <PasteOptionsMenu

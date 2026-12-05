@@ -696,6 +696,7 @@ export default function StudioSessionPlayerPage() {
 
   const presentationChannel = new URLSearchParams(window.location.search).get('channel');
   const audienceMode = new URLSearchParams(window.location.search).get('mode') === 'audience';
+  const embedMode = new URLSearchParams(window.location.search).get('embed') === '1';
   const requestedScreenId = Number(new URLSearchParams(window.location.search).get('screen'));
 
   useEffect(() => {
@@ -1224,13 +1225,14 @@ export default function StudioSessionPlayerPage() {
   advancePresenterRef.current = advancePresenter;
 
   useEffect(() => {
+    if (embedMode) return;
     const transition = screen?.screen_settings_json?.transition;
     if (!transition || typeof transition !== 'object' || transition.advanceAfterEnabled !== true) return;
     if (animationStep < animationTimeline.maxStep || activeRuntimeElement || discoveryItem || materialsOpen || blankMode) return;
     const seconds = Math.max(0.1, Number(transition.advanceAfterSeconds) || 0);
     const timer = window.setTimeout(() => advancePresenterRef.current(), seconds * 1000);
     return () => window.clearTimeout(timer);
-  }, [activeRuntimeElement, animationStep, animationTimeline.maxStep, blankMode, discoveryItem, materialsOpen, screen]);
+  }, [activeRuntimeElement, animationStep, animationTimeline.maxStep, blankMode, discoveryItem, embedMode, materialsOpen, screen]);
 
   const retreatPresenter = () => {
     setBlankMode(null);
@@ -1431,7 +1433,7 @@ export default function StudioSessionPlayerPage() {
   };
 
   useEffect(() => {
-    if (audienceMode) return;
+    if (audienceMode || embedMode) return;
     const handleClicker = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
@@ -1547,7 +1549,7 @@ export default function StudioSessionPlayerPage() {
     };
     window.addEventListener('keydown', handleClicker);
     return () => window.removeEventListener('keydown', handleClicker);
-  }, [animationStep, animationTimeline.maxStep, audienceMode, blankMode, currentIndex, discoveryIndex, discoveryItem, discoveryPanelOpen, discoveryScreens, materialsOpen, navigateToScreen, previewMode, screens, shortcutGuideOpen, teacherAnnotations.length, visibleScreens, zoomElements]);
+  }, [animationStep, animationTimeline.maxStep, audienceMode, blankMode, currentIndex, discoveryIndex, discoveryItem, discoveryPanelOpen, discoveryScreens, embedMode, materialsOpen, navigateToScreen, previewMode, screens, shortcutGuideOpen, teacherAnnotations.length, visibleScreens, zoomElements]);
 
   const downloadPlan = async () => {
     if (!release) return;
@@ -1689,6 +1691,52 @@ export default function StudioSessionPlayerPage() {
       .catch((requestError) => setError(getApiErrorDetails(requestError).message))
       .finally(() => setPresenterDataBusy(false));
   };
+
+  if (embedMode) {
+    const embeddedScreen = gapBridgeRun?.screen ?? screen;
+    const embeddedReleaseId = gapBridgeRun?.releaseId ?? release?.id;
+    return (
+      <StudioShell title="Embedded Screen" hideHeader scrollContent={false} wrapContent={false} presentationMode>
+        <section
+          ref={playerRef}
+          data-studio-screen-embed
+          className="relative h-full w-full overflow-hidden bg-slate-200"
+          aria-label={embeddedScreen ? `Screen: ${embeddedScreen.title}` : 'Embedded Screen viewer'}
+          onClick={(event) => {
+            if (gapBridgeRun || animationStep >= animationTimeline.maxStep) return;
+            const target = event.target as HTMLElement;
+            if (target.closest('button, a, input, select, textarea, video, audio, iframe')) return;
+            const transition = screen?.screen_settings_json?.transition;
+            if (!transition || typeof transition !== 'object' || transition.advanceOnClick !== false)
+              advancePresenter();
+          }}
+        >
+          {loading ? <div className="grid h-full place-items-center text-slate-300"><span className="inline-flex items-center gap-2"><Loader2 className="animate-spin" size={20} />Preparing Screen…</span></div> : null}
+          {!loading && error && !embeddedScreen ? <div className="grid h-full place-items-center p-6"><p className="rounded-xl border border-red-400/30 bg-red-950/40 p-6 text-red-100">{error}</p></div> : null}
+          {!loading && embeddedScreen && embeddedReleaseId ? (
+            <PublishedCanvas
+              releaseId={embeddedReleaseId}
+              screen={embeddedScreen}
+              previewMode={previewMode}
+              gapBridgeContext={gapBridgeRun?.resourceContext}
+              teacherAnnotations={[]}
+              annotationTool="pointer"
+              annotationColor={annotationColor}
+              annotationWidth={annotationWidth}
+              onAnnotationsChange={() => undefined}
+              animationTimeline={gapBridgeRun ? undefined : animationTimeline}
+              animationStep={gapBridgeRun ? undefined : animationStep}
+              playbackCycle={gapBridgeRun ? undefined : playbackCycle}
+              animationNavigation={gapBridgeRun ? null : animationNavigation}
+              triggeredCueIds={gapBridgeRun ? new Set() : triggeredAnimationCueIds}
+              onTriggerElement={gapBridgeRun ? undefined : triggerAnimationForElement}
+              onMediaTime={gapBridgeRun ? undefined : triggerAnimationAtMediaBookmark}
+            />
+          ) : null}
+        </section>
+      </StudioShell>
+    );
+  }
 
   if (presenterMode && release && screen && !audienceMode) {
     return (
