@@ -79,7 +79,7 @@ const AutoPresentation = () => {
     {
       id: 1,
       title: "Foundation & Targets",
-      desc: "NCERT Curriculum & Competitive Goals",
+      desc: "NCERT/SCERT Curriculum Mastery",
       color: "bg-blue-600",
       content: (
         <div className="flex flex-col h-full relative overflow-hidden bg-gradient-to-br from-white to-slate-50 p-6">
@@ -88,7 +88,7 @@ const AutoPresentation = () => {
               <h4 className="font-black text-2xl text-slate-800 uppercase tracking-tight inline-block relative after:content-[''] after:absolute after:-bottom-2 after:left-1/2 after:-translate-x-1/2 after:w-16 after:h-1 after:bg-blue-500 after:rounded-full">
                  1. Foundation & Targets
               </h4>
-              <p className="text-slate-500 text-sm font-medium mt-3">(Core Curriculum & Competitive Goals)</p>
+              <p className="text-slate-500 text-sm font-medium mt-3">(Core Curriculum & Structured Progression)</p>
            </motion.div>
 
            <div className="flex items-center justify-between h-full pb-8 px-4 relative z-10">
@@ -213,8 +213,8 @@ const AutoPresentation = () => {
                          <Target size={14} className="inline mr-1"/> Target Exams
                        </div>
                        <p className="text-xs font-bold text-blue-100 leading-relaxed px-4 py-2 bg-slate-700/50 rounded-lg border border-slate-600/50 shadow-inner">
-                           JEE Advanced • JEE Main<br/>
-                           NEET • EAPCET • Olympiads
+                           Grades 5–10 • NCERT / SCERT<br/>
+                           Structured Curriculum Mastery
                        </p>
                    </motion.div>
                    
@@ -449,18 +449,18 @@ const AutoPresentation = () => {
                                   {/* Side Face Shading */}
                                   <path d="M220 170 L190 120 L195 120 L225 170 Z" fill="#172554" opacity="0.3"/>
                                   {/* Text */}
-                                  <text x="120" y="150" fontSize="14" fill="white" fontWeight="900" textAnchor="middle" style={{textShadow: "0px 2px 4px rgba(0,0,0,0.5)"}}>PART TESTS</text>
+                                  <text x="120" y="150" fontSize="14" fill="white" fontWeight="900" textAnchor="middle" style={{textShadow: "0px 2px 4px rgba(0,0,0,0.5)"}}>8 PART TESTS</text>
                                   <text x="120" y="162" fontSize="10" fill="#bfdbfe" fontWeight="600" textAnchor="middle">THE FOUNDATION</text>
                               </motion.g>
 
-                              {/* Middle Layer (Unit Tests) - Green */}
+                              {/* Middle Layer (Grand Tests) - Green */}
                               <motion.g initial={{y:50, opacity:0}} animate={{y:0, opacity:1}} transition={{delay:0.4, type:"spring", stiffness: 100}}>
                                   {/* Front Face */}
                                   <path d="M55 115 L185 115 L160 70 L80 70 Z" fill="#16a34a" stroke="#14532d" strokeWidth="1"/>
                                   {/* Side Face Shading */}
                                   <path d="M185 115 L160 70 L165 70 L190 115 Z" fill="#14532d" opacity="0.3"/>
                                   {/* Text */}
-                                  <text x="120" y="98" fontSize="14" fill="white" fontWeight="900" textAnchor="middle" style={{textShadow: "0px 2px 4px rgba(0,0,0,0.5)"}}>UNIT TESTS</text>
+                                  <text x="120" y="98" fontSize="13" fill="white" fontWeight="900" textAnchor="middle" style={{textShadow: "0px 2px 4px rgba(0,0,0,0.5)"}}>2 GRAND TESTS</text>
                               </motion.g>
 
                               {/* Top Layer (Grand Test) - Orange */}
@@ -470,7 +470,7 @@ const AutoPresentation = () => {
                                   {/* Side Face Shading */}
                                   <path d="M155 65 L120 10 L125 10 L160 65 Z" fill="#c2410c" opacity="0.3"/>
                                   {/* Text */}
-                                  <text x="120" y="45" fontSize="10" fill="white" fontWeight="900" textAnchor="middle" style={{textShadow: "0px 2px 4px rgba(0,0,0,0.5)"}}>GRAND</text>
+                                  <text x="120" y="45" fontSize="10" fill="white" fontWeight="900" textAnchor="middle" style={{textShadow: "0px 2px 4px rgba(0,0,0,0.5)"}}>10 TESTS</text>
                                   <text x="120" y="58" fontSize="9" fill="#fed7aa" fontWeight="600" textAnchor="middle">FINAL GOAL</text>
                               </motion.g>
                           </svg>
@@ -519,7 +519,7 @@ const AutoPresentation = () => {
                       </div>
                       <div>
                           <h5 className="font-black text-slate-800 text-lg uppercase leading-none mb-1">Question Types</h5>
-                          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Comprehensive Coverage for JEE/NEET</p>
+                          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Comprehensive NCERT/SCERT Coverage</p>
                       </div>
                   </div>
 
@@ -725,9 +725,9 @@ const AutoPresentation = () => {
 
   const mobileSummaries = [
     [
-      "Foundation and targets align NCERT and SCERT learning with competitive exam goals.",
+      "The academic core provides complete NCERT and SCERT curriculum coverage.",
       "Students use conceptual synopsis, class worksheets, and home worksheets for stronger fundamentals.",
-      "The program connects classroom learning to JEE Advanced, JEE Main, NEET, EAPCET, and Olympiads.",
+      "The programme builds structured curriculum mastery across Grades 5–10.",
     ],
     [
       "Pedagogy combines digital teaching, workshops, and cognitive skill development.",

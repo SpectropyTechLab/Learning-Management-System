@@ -1,0 +1,9 @@
+{
+  "generator": "pdf2scorm",
+  "version": "1.0.0",
+  "source_pages": 8,
+  "render_dpi": 144,
+  "high_resolution_dpi": 288,
+  "jpeg_quality": 88,
+  "completion_threshold": 100
+}

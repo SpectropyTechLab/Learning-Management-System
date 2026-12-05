@@ -257,7 +257,7 @@ const PioneerPresentation = () => {
 
                   <div className="flex justify-between items-start mt-4">
                       <div>
-                          <h5 className="font-black text-purple-900 text-4xl">25</h5>
+                          <h5 className="font-black text-purple-900 text-4xl">16</h5>
                           <p className="text-s font-bold text-slate-500 uppercase">Total Exams</p>
                       </div>
                       <Calendar size={52} className="text-purple-300 group-hover:text-purple-600 transition-colors"/>
@@ -266,11 +266,11 @@ const PioneerPresentation = () => {
                   <div className="mt-6 space-y-2">
                       <div className="flex justify-between text-s font-bold border-b border-dashed border-slate-200 pb-1">
                           <span className="text-slate-600">Part Tests</span>
-                          <span className="text-purple-700">18</span>
+                          <span className="text-purple-700">12</span>
                       </div>
                       <div className="flex justify-between text-s font-bold border-b border-dashed border-slate-200 pb-1">
                           <span className="text-slate-600">Unit Tests</span>
-                          <span className="text-purple-700">05</span>
+                          <span className="text-purple-700">02</span>
                       </div>
                       <div className="flex justify-between text-s font-bold">
                           <span className="text-slate-600">Grand Tests</span>
