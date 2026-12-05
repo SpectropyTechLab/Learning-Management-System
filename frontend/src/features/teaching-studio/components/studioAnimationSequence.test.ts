@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { StudioElement } from '../types.ts';
 import { buildStudioAnimationGroups, buildStudioAnimationSequence, persistStudioAnimationSequence } from './studioAnimationSequence.ts';
-import { buildPresenterAnimationTimeline, presenterComponentBuildState, presenterElementPlaybackState, presenterMediaBookmarkCueIds, presenterTriggerCueIds } from './studioClickerRuntime.ts';
+import { buildPresenterAnimationTimeline, clickerNavigationActionFromInput, presenterComponentBuildState, presenterElementPlaybackState, presenterMediaBookmarkCueIds, presenterTriggerCueIds } from './studioClickerRuntime.ts';
 
 const element = (id: string, effects: Array<Record<string, unknown>>): StudioElement => ({
   id,
@@ -10,6 +10,19 @@ const element = (id: string, effects: Array<Record<string, unknown>>): StudioEle
   type: 'shape',
   content: { text: id, animation: { effects } },
   position: { x: 0, y: 0, width: 100, height: 100 },
+});
+
+test('hardware clicker inputs normalize Page and Arrow buttons to one navigation action', () => {
+  for (const input of [
+    { key: 'PageDown', code: 'PageDown' },
+    { key: 'ArrowRight', code: 'ArrowRight' },
+    { key: 'MediaTrackNext', code: 'MediaTrackNext' },
+  ]) assert.equal(clickerNavigationActionFromInput(input), 'next');
+  for (const input of [
+    { key: 'PageUp', code: 'PageUp' },
+    { key: 'ArrowLeft', code: 'ArrowLeft' },
+    { key: 'MediaTrackPrevious', code: 'MediaTrackPrevious' },
+  ]) assert.equal(clickerNavigationActionFromInput(input), 'previous');
 });
 test('the Screen animation pane combines effects from every element', () => {
   const elements = [

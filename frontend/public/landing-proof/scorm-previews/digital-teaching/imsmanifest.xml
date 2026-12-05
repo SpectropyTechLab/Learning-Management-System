@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest identifier="MANIFEST-MAESTRO-NLM-SESSION1" version="1.0"
+ xmlns="http://www.imsproject.org/xsd/imscp_rootv1p1p2"
+ xmlns:adlcp="http://www.adlnet.org/xsd/adlcp_rootv1p2"
+ xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+ xsi:schemaLocation="http://www.imsproject.org/xsd/imscp_rootv1p1p2 imscp_rootv1p1p2.xsd http://www.adlnet.org/xsd/adlcp_rootv1p2 adlcp_rootv1p2.xsd">
+ <metadata>
+  <schema>ADL SCORM</schema>
+  <schemaversion>1.2</schemaversion>
+ </metadata>
+ <organizations default="ORG-MAESTRO-NLM-SESSION1">
+  <organization identifier="ORG-MAESTRO-NLM-SESSION1">
+   <title>Force, Inertia and Change of Motion - Session 01</title>
+   <item identifier="ITEM-MAESTRO-NLM-SESSION1" identifierref="RES-MAESTRO-NLM-SESSION1" isvisible="true">
+    <title>Force, Inertia and Change of Motion - Session 01</title>
+    <adlcp:masteryscore>90</adlcp:masteryscore>
+   </item>
+  </organization>
+ </organizations>
+ <resources>
+  <resource identifier="RES-MAESTRO-NLM-SESSION1" type="webcontent" adlcp:scormtype="sco" href="index.html">
+   <file href="index.html"/>
+   <file href="css/style.css"/>
+   <file href="js/app.js"/>
+   <file href="js/scorm.js"/>
+   <file href="pages/page-001.jpg"/>
+   <file href="pages/page-002.jpg"/>
+   <file href="pages/page-003.jpg"/>
+   <file href="pages/page-004.jpg"/>
+   <file href="pages/page-005.jpg"/>
+   <file href="pages/page-006.jpg"/>
+   <file href="pages/page-007.jpg"/>
+   <file href="pages/page-008.jpg"/>
+   <file href="pages/page-009.jpg"/>
+   <file href="pages/page-010.jpg"/>
+   <file href="pages/page-011.jpg"/>
+   <file href="pages/page-012.jpg"/>
+   <file href="pages/page-013.jpg"/>
+   <file href="pages/page-014.jpg"/>
+   <file href="pages/page-015.jpg"/>
+   <file href="pages/page-016.jpg"/>
+   <file href="pages/page-017.jpg"/>
+   <file href="pages/page-018.jpg"/>
+   <file href="pages/page-019.jpg"/>
+  </resource>
+ </resources>
+</manifest>

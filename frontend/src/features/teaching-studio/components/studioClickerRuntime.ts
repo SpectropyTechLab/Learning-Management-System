@@ -70,8 +70,14 @@ export const clickerNavigationAction = (
     (event.key === 'Enter' || event.key === ' ' || event.code === 'Space')
   )
     return null;
-  if (nextClickerKeys.has(event.key) || nextClickerCodes.has(event.code)) return 'next';
-  if (previousClickerKeys.has(event.key) || previousClickerCodes.has(event.code)) return 'previous';
+  return clickerNavigationActionFromInput(event);
+};
+
+export const clickerNavigationActionFromInput = (
+  input: Pick<KeyboardEvent, 'key' | 'code'>,
+): ClickerNavigationAction | null => {
+  if (nextClickerKeys.has(input.key) || nextClickerCodes.has(input.code)) return 'next';
+  if (previousClickerKeys.has(input.key) || previousClickerCodes.has(input.code)) return 'previous';
   return null;
 };
 

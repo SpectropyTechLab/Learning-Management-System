@@ -1,0 +1,40 @@
+<?xml version='1.0' encoding='utf-8'?>
+<manifest xmlns="http://www.imsproject.org/xsd/imscp_rootv1p1p2" xmlns:adlcp="http://www.adlnet.org/xsd/adlcp_rootv1p2" identifier="MANIFEST-1" version="1.0">
+  <metadata>
+    <schema>ADL SCORM</schema>
+    <schemaversion>1.2</schemaversion>
+  </metadata>
+  <organizations default="ORG-1">
+    <organization identifier="ORG-1">
+      <title>MAESTRO_PHY_NLM_1_NFMI_TLM</title>
+      <item identifier="ITEM-1" identifierref="RES-1">
+        <title>MAESTRO_PHY_NLM_1_NFMI_TLM</title>
+      </item>
+    </organization>
+  </organizations>
+  <resources>
+    <resource identifier="RES-1" type="webcontent" adlcp:scormtype="sco" href="index.html">
+      <file href="build.json" />
+      <file href="css/style.css" />
+      <file href="index.html" />
+      <file href="js/app.js" />
+      <file href="js/scorm.js" />
+      <file href="pages/page-001-high.jpg" />
+      <file href="pages/page-001.jpg" />
+      <file href="pages/page-002-high.jpg" />
+      <file href="pages/page-002.jpg" />
+      <file href="pages/page-003-high.jpg" />
+      <file href="pages/page-003.jpg" />
+      <file href="pages/page-004-high.jpg" />
+      <file href="pages/page-004.jpg" />
+      <file href="pages/page-005-high.jpg" />
+      <file href="pages/page-005.jpg" />
+      <file href="pages/page-006-high.jpg" />
+      <file href="pages/page-006.jpg" />
+      <file href="pages/page-007-high.jpg" />
+      <file href="pages/page-007.jpg" />
+      <file href="pages/page-008-high.jpg" />
+      <file href="pages/page-008.jpg" />
+    </resource>
+  </resources>
+</manifest>

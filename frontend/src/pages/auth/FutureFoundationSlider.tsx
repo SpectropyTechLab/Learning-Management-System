@@ -110,15 +110,15 @@ const FutureFoundationSlider = () => {
 
   return (
     <section 
-      className="w-full bg-slate-50 py-8 px-4 md:px-4 overflow-hidden font-sans"
+      className="landing-viewport-section w-full overflow-hidden bg-slate-50 px-4 py-8 font-sans md:px-4 lg:py-6"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
-      <div className="max-w-7xl mx-auto">
+      <div className="landing-section-frame max-w-7xl mx-auto">
         
         {/* Section Header */}
-        <div className="text-center mb-8">
-          <h2 className="text-3xl md:text-4xl font-extrabold text-slate-900 mb-5 tracking-tight">
+        <div className="mb-6 text-center lg:mb-5">
+          <h2 className="mb-3 text-3xl font-extrabold tracking-tight text-slate-900 md:text-4xl">
             The Future Foundation Vision
           </h2>
           <p className="text-l text-slate-500 max-w-2xl mx-auto font-medium">
@@ -127,7 +127,7 @@ const FutureFoundationSlider = () => {
         </div>
 
         {/* Slider Container */}
-        <div className="relative w-full h-[600px] md:h-[400px] bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200 group">
+        <div className="group relative h-[600px] w-full overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl md:h-[clamp(24rem,57vh,31rem)]">
           
           {/* Slides */}
           <div className="w-full h-full relative">

@@ -211,10 +211,10 @@ const MaestroPresentation = () => {
               <motion.div initial={{scale:0}} animate={{scale:1}} transition={{delay:0.6}} className="w-1/4 relative z-10 flex flex-col items-center">
                    <div className="w-35 h-35 bg-white rounded-full border-4 border-purple-600 flex flex-col items-center justify-center shadow-lg group hover:scale-110 transition-transform cursor-pointer">
                       <span className="text-3xl mb-1">📅</span>
-                      <span className="text-[15px] font-black text-purple-900 text-center leading-none">STRUCTURE<br/>(Total 25)</span>
+                      <span className="text-[15px] font-black text-purple-900 text-center leading-none">STRUCTURE<br/>(Total 16)</span>
                   </div>
                   <div className="mt-2 bg-white/80 p-2 rounded-lg text-[13px] font-bold text-slate-600 text-center w-full shadow-sm backdrop-blur-sm">
-                      Part Tests: 18<br/>Unit Tests: 05<br/>Grand Tests: 02
+                      Part Tests: 12<br/>Unit Tests: 02<br/>Grand Tests: 02
                   </div>
               </motion.div>
 

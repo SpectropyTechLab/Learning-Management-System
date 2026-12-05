@@ -1,18 +1,26 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import logo from "/spectropy_logo.png";
 import EventsPage from './Eventspage';
 import FutureFoundationSlider from './FutureFoundationSlider';
 import HappyClientsSlider from './HappyClientsSlider';
-import ChallengesModal from '../../components/layout/landing/challenges';
 import Programfuturefoundation from './FFProgram';
-import SolutionFlow from '../../components/layout/landing//SolutionFlow';
 import Programcatalyst from './CATProgram';
 import Programmaestro from './MAEProgram';
 import Programpionner from './PIOProgram';
 import Fourpillars from './fourpillars';
 import AwardsRewards from './AwardsRewards';
+import {
+    AcademicCycleHeroVisual,
+    AcademicServicesExplorer,
+    FoundationProgrammeExplorer,
+    ProductProofShowcase,
+    SchoolImpactStrip,
+    SchoolSolutionsJourney,
+} from './LandingExperienceUpgrade';
+import { programmes, type ProgrammeDetail } from './landingContent';
 
 // --- SVGs for Icons ---
 const MenuIcon = () => (
@@ -20,9 +28,6 @@ const MenuIcon = () => (
 );
 const CloseIcon = () => (
     <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-);
-const ArrowRightIcon = () => (
-    <svg className="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
 );
 const PhoneIcon = () => (
     <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" /></svg>
@@ -38,12 +43,6 @@ const WhatsAppIcon = () => (
 const LocationIcon = () => (
     <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
 );
-// Program Icons
-const FutureIcon = () => <svg className="w-12 h-12 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19.428 15.428a2 2 0 00-1.022-.547l-2.384-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" /></svg>;
-const CatalystIcon = () => <svg className="w-12 h-12 text-teal-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>;
-const MaestroIcon = () => <svg className="w-12 h-12 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>;
-const PioneerIcon = () => <svg className="w-12 h-12 text-orange-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" /></svg>;
-
 type AppLink = {
     href: string;
     label: string;
@@ -52,11 +51,214 @@ type AppLink = {
     type: 'internal' | 'external';
 };
 
+const ProgrammeFactSheet = ({ programme }: { programme: ProgrammeDetail }) => {
+    const isSpark = programme.id === 'spark';
+    const visualSteps = isSpark
+        ? [
+            { label: 'Learning scope', value: 'Selected SCERT chapters and topics', note: 'A deliberately focused curriculum scope.' },
+            { label: 'Teaching cadence', value: '10 PCMB periods every week', note: 'The weekly time structure for programme delivery.' },
+            { label: 'Progress checks', value: '5 Part Tests', note: 'Periodic checkpoints across the selected learning scope.' },
+            { label: 'Consolidation', value: '1 Grand Test', note: 'A cumulative assessment at programme level.' },
+        ]
+        : [
+            { label: 'Learner range', value: 'Grades 6–10', note: 'The grade range available for school-level configuration.' },
+            { label: 'Curriculum blend', value: 'NCERT/SCERT + Advanced', note: 'The curriculum mix is configured with the school.' },
+            { label: 'Academic timetable', value: 'Periods agreed with the school', note: 'Delivery intensity follows the approved school plan.' },
+            { label: 'Assessment design', value: 'Customized assessment plan', note: 'The testing structure aligns with the selected pathway.' },
+        ];
+    const orbitLabels = isSpark
+        ? ['Selected SCERT', '10 periods / week', '5 Part Tests', '1 Grand Test']
+        : ['Grades 6–10', 'Curriculum mix', 'School timetable', 'Assessment plan'];
+
+    return (
+        <div className="w-full max-w-6xl overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-2xl">
+            <div className={`h-2 w-full ${programme.accent}`} />
+            <div className="grid gap-6 bg-slate-950 p-6 text-white md:grid-cols-[0.88fr_1.12fr] md:p-9">
+                <div className="flex flex-col justify-center">
+                    <div>
+                        <div className="text-xs font-extrabold uppercase tracking-[0.18em] text-cyan-300">{programme.shortName}</div>
+                        <h2 className="mt-4 text-4xl font-black tracking-tight">{programme.name}</h2>
+                        <p className="mt-4 max-w-lg text-base font-semibold leading-7 text-slate-300">{programme.promise}</p>
+                    </div>
+                    <div className="mt-6 inline-flex max-w-md items-center gap-3 rounded-2xl border border-cyan-300/20 bg-cyan-300/10 p-4">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-cyan-300 font-black text-slate-950">✓</span>
+                        <div>
+                            <div className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-300">Designed outcome</div>
+                            <p className="mt-1 font-bold leading-6">{programme.outcome}</p>
+                        </div>
+                    </div>
+                </div>
+                <div className="relative mx-auto h-[17rem] w-full max-w-[32rem] overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-blue-950 to-slate-900">
+                    <motion.div
+                        className="absolute left-1/2 top-1/2 h-44 w-44 -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed border-cyan-300/35"
+                        animate={{ rotate: 360 }}
+                        transition={{ duration: 24, repeat: Infinity, ease: 'linear' }}
+                    />
+                    <motion.div
+                        className="absolute left-1/2 top-1/2 h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full border border-blue-400/20"
+                        animate={{ rotate: -360 }}
+                        transition={{ duration: 32, repeat: Infinity, ease: 'linear' }}
+                    />
+                    <div className="absolute left-1/2 top-1/2 flex h-28 w-28 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-cyan-200/30 bg-slate-950 text-center shadow-[0_0_50px_rgba(34,211,238,0.16)]">
+                        <span className="px-3 text-sm font-black leading-5 text-white">{isSpark ? 'Essential foundation' : 'School-specific blueprint'}</span>
+                    </div>
+                    {orbitLabels.map((label, index) => {
+                        const positions = ['left-4 top-5', 'right-4 top-8', 'bottom-6 left-6', 'bottom-5 right-4'];
+                        return (
+                            <motion.div
+                                key={label}
+                                className={`absolute ${positions[index]} rounded-full border border-white/10 bg-white/10 px-3 py-2 text-xs font-bold text-cyan-100 backdrop-blur-md`}
+                                initial={{ opacity: 0, scale: 0.8 }}
+                                animate={{ opacity: 1, scale: 1, y: [0, -4, 0] }}
+                                transition={{ opacity: { delay: index * 0.1 }, scale: { delay: index * 0.1 }, y: { duration: 3 + index * 0.35, repeat: Infinity } }}
+                            >
+                                {label}
+                            </motion.div>
+                        );
+                    })}
+                </div>
+            </div>
+
+            <div className="p-6 md:p-9">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                        <div className="text-xs font-extrabold uppercase tracking-[0.18em] text-blue-700">Programme flow</div>
+                        <h3 className="mt-2 text-2xl font-black text-slate-950">How this pathway is assembled</h3>
+                    </div>
+                    <p className="max-w-md text-sm font-semibold leading-6 text-slate-500">The same programme facts are organized here as a delivery sequence, making the academic structure easier to understand.</p>
+                </div>
+                <div className="mt-6 grid gap-3 md:grid-cols-4">
+                    {visualSteps.map((step, index) => (
+                        <motion.div
+                            key={step.label}
+                            className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 p-4"
+                            initial={{ opacity: 0, y: 18 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: index * 0.08, duration: 0.35 }}
+                            whileHover={{ y: -5 }}
+                        >
+                            <div className={`absolute inset-x-0 top-0 h-1 ${programme.accent}`} />
+                            <div className="text-xs font-black text-blue-600">0{index + 1}</div>
+                            <div className="mt-3 text-xs font-bold uppercase tracking-[0.13em] text-slate-400">{step.label}</div>
+                            <div className="mt-2 text-sm font-black leading-5 text-slate-950">{step.value}</div>
+                            <p className="mt-2 text-xs font-semibold leading-5 text-slate-500">{step.note}</p>
+                        </motion.div>
+                    ))}
+                </div>
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-blue-50 px-4 py-3 text-sm font-semibold text-slate-600">
+                    <span>{programme.grades}</span>
+                    <span>{programme.curriculum}</span>
+                    <span>{programme.periods}</span>
+                    <span>{programme.assessments}</span>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+const LandingSoundControl = () => {
+    const audioRef = useRef<HTMLAudioElement>(null);
+    const fadeFrameRef = useRef<number | null>(null);
+    const [isPlaying, setIsPlaying] = useState(false);
+    const [wasEnabled, setWasEnabled] = useState(
+        () => typeof window !== 'undefined' && window.localStorage.getItem('spectropy-landing-sound') === 'on',
+    );
+
+    useEffect(() => {
+        return () => {
+            if (fadeFrameRef.current !== null) window.cancelAnimationFrame(fadeFrameRef.current);
+        };
+    }, []);
+
+    useEffect(() => {
+        const handleVisibility = () => {
+            const audio = audioRef.current;
+            if (!audio || !isPlaying) return;
+            if (document.hidden) {
+                audio.pause();
+                return;
+            }
+            void audio.play().catch(() => setIsPlaying(false));
+        };
+        document.addEventListener('visibilitychange', handleVisibility);
+        return () => document.removeEventListener('visibilitychange', handleVisibility);
+    }, [isPlaying]);
+
+    const fadeTo = (target: number, pauseAfter = false) => {
+        const audio = audioRef.current;
+        if (!audio) return;
+        if (fadeFrameRef.current !== null) window.cancelAnimationFrame(fadeFrameRef.current);
+        const start = audio.volume;
+        const startedAt = performance.now();
+        const duration = 650;
+        const animate = (now: number) => {
+            const progress = Math.min((now - startedAt) / duration, 1);
+            audio.volume = start + (target - start) * progress;
+            if (progress < 1) {
+                fadeFrameRef.current = window.requestAnimationFrame(animate);
+            } else if (pauseAfter) {
+                audio.pause();
+            }
+        };
+        fadeFrameRef.current = window.requestAnimationFrame(animate);
+    };
+
+    const toggleSound = async () => {
+        const audio = audioRef.current;
+        if (!audio) return;
+        if (isPlaying) {
+            fadeTo(0, true);
+            setIsPlaying(false);
+            setWasEnabled(false);
+            window.localStorage.setItem('spectropy-landing-sound', 'off');
+            return;
+        }
+
+        audio.volume = 0;
+        try {
+            await audio.play();
+            setIsPlaying(true);
+            setWasEnabled(true);
+            window.localStorage.setItem('spectropy-landing-sound', 'on');
+            fadeTo(0.1);
+        } catch {
+            setIsPlaying(false);
+        }
+    };
+
+    return (
+        <div className="fixed bottom-5 right-5 z-50 sm:bottom-7 sm:right-7">
+            <audio ref={audioRef} src="/landing-proof/audio/first-light-particles.mp3" loop preload="none" />
+            <button
+                type="button"
+                onClick={toggleSound}
+                aria-pressed={isPlaying}
+                aria-label={isPlaying ? 'Turn landing page music off' : 'Turn landing page music on'}
+                className={`group flex items-center gap-2.5 rounded-full border px-3.5 py-2.5 text-xs font-extrabold shadow-2xl backdrop-blur-xl transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
+                    isPlaying
+                        ? 'border-cyan-300/40 bg-slate-950/90 text-cyan-200'
+                        : 'border-white/60 bg-white/90 text-slate-800'
+                }`}
+            >
+                <span className={`flex h-7 w-7 items-center justify-center rounded-full ${isPlaying ? 'bg-cyan-300 text-slate-950' : 'bg-slate-900 text-white'}`}>
+                    {isPlaying ? (
+                        <span className="flex items-end gap-0.5" aria-hidden="true"><span className="h-2 w-0.5 animate-pulse bg-current" /><span className="h-3 w-0.5 animate-pulse bg-current" /><span className="h-1.5 w-0.5 animate-pulse bg-current" /></span>
+                    ) : (
+                        <span aria-hidden="true">♪</span>
+                    )}
+                </span>
+                <span>{isPlaying ? 'Sound on' : wasEnabled ? 'Resume sound' : 'Experience with sound'}</span>
+            </button>
+        </div>
+    );
+};
+
 const navItems = [
     { label: 'Home', action: 'scroll', target: 'home' },
-    { label: 'Courses', action: 'scroll', target: 'courses' },
-    { label: 'Why Foundation', action: 'scroll', target: 'why-foundation' },
-    { label: 'Happy Clients', action: 'scroll', target: 'happy-clients' },
+    { label: 'Solutions', action: 'scroll', target: 'solutions' },
+    { label: 'Programmes', action: 'scroll', target: 'programmes' },
+    { label: 'Services', action: 'scroll', target: 'services' },
+    { label: 'Clients', action: 'scroll', target: 'happy-clients' },
 ] as const;
 
 const appLinks: AppLink[] = [
@@ -197,6 +399,7 @@ const LandingPage: React.FC = () => {
     // Happy clients slider is rendered directly below the Programs section.
     return (
         <div className="min-h-screen bg-slate-50 font-sans text-slate-800 relative">
+            <LandingSoundControl />
 
             {/* --- MODALS (Overlays) --- */}
             {activeModal && (
@@ -221,14 +424,7 @@ const LandingPage: React.FC = () => {
                             </button>
                         )}
 
-                        {/* Content for Core Challenges Modal */}
                         <div className="container mx-auto flex min-h-full items-center justify-center px-4 py-16 sm:px-6">
-
-                            {/* Content for Core Challenges Modal (FULL SCREEN VERTICAL FLOW) */}
-                            <ChallengesModal activeModal={activeModal} />
-                            {/* Content for Solutions Modal */}
-                            <SolutionFlow activeModal={activeModal} />
-
                             {/* Content for Programs Modal */}
                             {/* --- 1. FUTURE FOUNDATION MODAL (Detailed View) --- */}
                             {activeModal === 'program-future' && (
@@ -247,6 +443,14 @@ const LandingPage: React.FC = () => {
                             {/* --- 4. PIONEER PROGRAM MODAL (Detailed View) --- */}
                             {activeModal === 'program-pioneer' && (
                                 < Programpionner/>
+                            )}
+
+                            {activeModal === 'program-spark' && (
+                                <ProgrammeFactSheet programme={programmes.find((programme) => programme.id === 'spark')!} />
+                            )}
+
+                            {activeModal === 'program-techno' && (
+                                <ProgrammeFactSheet programme={programmes.find((programme) => programme.id === 'techno-customized')!} />
                             )}
 
                             {/* Content for Blog Modal */}
@@ -272,36 +476,40 @@ const LandingPage: React.FC = () => {
             >
                 <div className="container mx-auto flex items-center justify-between gap-3 px-4 md:px-6">
                     {/* Logo */}
-                    <div className="flex items-center cursor-pointer" onClick={() => scrollToSection('home')}>
-                        {/* USER REQUEST 1: Logo Placeholder */}
+                    <button
+                        type="button"
+                        aria-label="Go to the Spectropy home section"
+                        className="flex cursor-pointer items-center rounded-2xl border border-white/70 bg-white/95 px-3 py-2 shadow-[0_12px_35px_-18px_rgba(15,23,42,.75)] backdrop-blur transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+                        onClick={() => scrollToSection('home')}
+                    >
                         <img
                             src={logo}
                             alt="Spectropy Logo"
                             className="h-10 md:h-12 w-auto object-contain"
                         />
-                    </div>
+                    </button>
 
                     {/* Desktop Nav */}
-                    <nav className="hidden items-center space-x-5 lg:flex xl:space-x-7">
+                    <nav className="hidden items-center space-x-4 lg:flex xl:space-x-6">
                         {navItems.map((item) => (
                             <button
                                 key={item.label}
                                 onClick={() => scrollToSection(item.target)}
-                                className="text-sm font-semibold text-slate-600 hover:text-blue-700 transition-colors"
+                                className={`text-sm font-semibold transition-colors ${isScrolled ? 'text-slate-600 hover:text-blue-700' : 'text-slate-300 hover:text-white'}`}
                             >
                                 {item.label}
                             </button>
                         ))}
                         <button
                             onClick={() => openModal('Awards/Rewards')}
-                            className="text-sm font-semibold text-slate-600 hover:text-blue-700 transition-colors"
+                            className={`hidden text-sm font-semibold transition-colors xl:inline-flex ${isScrolled ? 'text-slate-600 hover:text-blue-700' : 'text-slate-300 hover:text-white'}`}
                         >
                             Awards/Rewards
                         </button>
 
                         <button
                             onClick={() => setActiveModal('events')}
-                            className="text-sm font-semibold text-slate-600 hover:text-blue-700 transition-colors"
+                            className={`hidden text-sm font-semibold transition-colors xl:inline-flex ${isScrolled ? 'text-slate-600 hover:text-blue-700' : 'text-slate-300 hover:text-white'}`}
                         >
                             Client Services
                         </button>
@@ -309,7 +517,7 @@ const LandingPage: React.FC = () => {
                         {/* USER REQUEST 6: Contact Button */}
                         <button
                             onClick={() => scrollToSection('contact-footer')}
-                            className="text-sm font-semibold text-slate-600 hover:text-blue-700 transition-colors"
+                            className={`text-sm font-semibold transition-colors ${isScrolled ? 'text-slate-600 hover:text-blue-700' : 'text-slate-300 hover:text-white'}`}
                         >
                             Contact
                         </button>
@@ -390,161 +598,63 @@ const LandingPage: React.FC = () => {
             </header>
 
             {/* --- SCROLL 1: HERO + PURPOSE --- */}
-            <section id="home" className="relative flex min-h-screen flex-col overflow-hidden bg-gradient-to-br from-blue-50 to-indigo-50 pb-12 pt-24 sm:pt-28">
-                <div className="pointer-events-none absolute right-0 top-0 h-full w-2/3 translate-x-1/4 transform bg-white opacity-40 skew-x-12"></div>
+            <section id="home" className="relative flex min-h-[100svh] flex-col overflow-hidden bg-[#061426] pb-6 pt-24 text-white sm:pt-28 lg:pb-5">
+                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_14%_20%,rgba(37,99,235,0.30),transparent_34%),radial-gradient(circle_at_84%_38%,rgba(34,211,238,0.20),transparent_30%),linear-gradient(120deg,#061426_0%,#0a1e3d_48%,#061426_100%)]"></div>
+                <div className="pointer-events-none absolute inset-0 opacity-[0.08] [background-image:linear-gradient(rgba(255,255,255,.4)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.4)_1px,transparent_1px)] [background-size:72px_72px] [mask-image:linear-gradient(to_bottom,black,transparent_88%)]"></div>
 
                 {/* --- PART 1: HERO TEXT & BRIDGE VISUAL --- */}
-                <div className="container relative z-10 mx-auto mb-12 grid items-center gap-10 px-4 sm:px-6 lg:min-h-[80vh] lg:grid-cols-2 lg:gap-12">
+                <div className="container relative z-10 mx-auto mb-5 grid flex-1 items-center gap-8 px-4 sm:px-6 lg:min-h-0 lg:grid-cols-2 lg:gap-10">
 
                     {/* Text Content */}
-                    <div className="space-y-5 text-center lg:text-left">
-                        <h1 className="text-4xl font-extrabold leading-tight text-slate-900 sm:text-5xl md:text-6xl">
-                            Building the <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">Foundation</span> of the Future
-                        </h1>
-                        <div className="inline-block px-4 py-1.5 bg-blue-100 text-blue-800 text-xs font-bold rounded-full uppercase tracking-wider mb-2">
-                            The Purpose
+                    <div className="space-y-6 text-center lg:text-left">
+                        <div className="inline-flex items-center gap-2 rounded-full border border-cyan-300/25 bg-cyan-300/10 px-4 py-2 text-[11px] font-extrabold uppercase tracking-[0.2em] text-cyan-200 backdrop-blur">
+                            <span className="h-1.5 w-1.5 rounded-full bg-cyan-300 shadow-[0_0_12px_rgba(103,232,249,1)]"></span>
+                            The school academic excellence partner
                         </div>
-                        <p className="mx-auto max-w-lg text-base leading-relaxed text-slate-600 sm:text-lg md:text-xl lg:mx-0">
-                            Strengthen academic foundation in formative years. We bridge the critical gap between classroom learning and competitive successful.
+                        <h1 className="text-4xl font-extrabold leading-[1.04] tracking-[-0.035em] text-white sm:text-[2.75rem] md:text-5xl xl:text-[3.65rem]">
+                            Turn every classroom into a <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-blue-300 to-violet-300">measurable learning system.</span>
+                        </h1>
+                        <p className="mx-auto max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg md:text-xl lg:mx-0">
+                            Spectropy connects curriculum, classroom experiences, books, assessments and learning intelligence—so schools can see what is being taught, understood and improved.
                         </p>
 
                         <div className="flex flex-col justify-center gap-3 pt-2 sm:flex-row lg:justify-start">
                             <button
-                                onClick={() => scrollToSection('courses')}
-                                className="flex items-center justify-center rounded-xl bg-blue-900 px-6 py-4 text-base font-bold text-white shadow-lg transition-all hover:-translate-y-1 hover:bg-blue-800 hover:shadow-xl sm:px-8 sm:text-lg"
+                                onClick={() => scrollToSection('programmes')}
+                                className="flex items-center justify-center rounded-xl bg-cyan-300 px-6 py-4 text-base font-extrabold text-blue-950 shadow-[0_18px_45px_-16px_rgba(103,232,249,.8)] transition-all duration-300 hover:-translate-y-1 hover:bg-cyan-200 hover:shadow-[0_24px_55px_-16px_rgba(103,232,249,.9)] sm:px-8 sm:text-lg"
                             >
-                                Explore Courses <ArrowRightIcon />
+                                Explore programmes
                             </button>
                             <button
-                                onClick={() => scrollToSection('why-foundation')}
-                                className="flex items-center justify-center rounded-xl border-2 border-slate-200 bg-white px-6 py-4 text-base font-bold text-slate-700 transition-all hover:border-blue-300 sm:px-8 sm:text-lg"
+                                onClick={() => scrollToSection('solutions')}
+                                className="flex items-center justify-center rounded-xl border border-white/20 bg-white/10 px-6 py-4 text-base font-bold text-white backdrop-blur transition-all duration-300 hover:-translate-y-1 hover:border-cyan-300/50 hover:bg-white/15 sm:px-8 sm:text-lg"
                             >
-                                Why Foundation Matters
+                                See how Spectropy helps
                             </button>
                         </div>
                     </div>
 
-                    {/* Visual Column: Bridge + Vision */}
+                    {/* Existing brand, upgraded into an interactive academic-cycle visual. */}
                     <div className="relative flex flex-col items-center">
-
-                        {/* 1. The Bridge Concept */}
-                        <div className="relative mb-6 w-full max-w-xl">
-                            <div className="relative z-10 flex min-h-[360px] flex-col justify-between rounded-3xl border border-slate-100 bg-white p-4 shadow-2xl transition-transform hover:scale-[1.02] sm:min-h-[420px] sm:p-6 md:p-8">
-
-                                <div className="text-center mb-3">
-                                    <h3 className="inline-block px-3 py-1.5 bg-blue-100 text-blue-900 text-xl font-bold rounded-full uppercase tracking-wider mb-1">The Problem (The Gap)</h3>
-                                </div>
-
-                                {/* The Visual Bridge */}
-                                <div className="relative flex flex-grow items-center justify-between px-1">
-                                    {/* Left Pillar */}
-                                    <div className="flex flex-col items-center z-10">
-                                        <div className="flex h-20 w-14 items-center justify-center rounded-t-lg border-x-2 border-t-2 border-slate-300 bg-slate-200 sm:h-24 sm:w-16">
-                                            <span className="text-4xl">🏫</span>
-                                        </div>
-                                        <span className="mt-2 text-center text-xs font-bold text-slate-600 sm:text-sm">Classroom </span>
-                                    </div>
-
-                                    {/* The Bridge & Gap */}
-                                    <div className="-mt-4 mx-2 flex h-full flex-grow flex-col justify-end pb-8 sm:-mt-6">
-                                        <div className="absolute bottom-8 left-0 w-5/12 h-2 bg-red-400 rounded-l-full transform -rotate-6 origin-left"></div>
-                                        <div className="absolute bottom-8 right-0 w-5/12 h-2 bg-red-400 rounded-r-full transform rotate-6 origin-right"></div>
-
-                                        {/* Gap Text */}
-                                        <div className="absolute top-1/4 left-0 right-0 text-center">
-                                            <span className="text-l text-red-500 font-bold bg-red-50 px-2 py-1 rounded">Deep Conceptual Gaps </span>
-                                            <div className="text-2xl animate-bounce mt-1">⚡</div>
-                                        </div>
-
-                                        {/* Spectropy Solution Overlay */}
-                                        <div className="absolute bottom-12 left-0 right-0 flex justify-center">
-                                            <div className="z-20 rounded-full bg-blue-600 px-3 py-1 text-[11px] text-white shadow-lg sm:text-xs">
-                                                Bridging the Gap
-                                            </div>
-                                        </div>
-                                        <div className="absolute bottom-8 left-0 w-full h-2 bg-blue-500/30 rounded-full"></div>
-                                    </div>
-
-                                    {/* Right Pillar */}
-                                    <div className="flex flex-col items-center z-10">
-                                        <div className="flex h-20 w-14 items-center justify-center rounded-t-lg border-x-2 border-t-2 border-blue-200 bg-blue-100 sm:h-24 sm:w-16">
-                                            <span className="text-4xl">🏆</span>
-                                        </div>
-                                        <span className="mt-2 text-center text-xs font-bold leading-tight text-slate-600 sm:text-sm">Competitive<br />Exams </span>
-                                    </div>
-                                </div>
-
-                                <div className="mt-0 text-center pt-0">
-                                    <p className="text-slate-500 text-xs md:text-sm">Weak fundamentals lead to exponential struggle in higher classes.</p>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* 2. The Vision Block (Added Below Problem Block) */}
-                        <div className="flex w-full max-w-xl flex-col gap-4 rounded-2xl border border-indigo-100 bg-white p-4 shadow-lg transition-transform hover:scale-[1.02] sm:flex-row sm:items-center">
-                            {/* Simple Image Placeholder */}
-                            <div className="flex h-20 w-20 flex-shrink-0 items-center justify-center rounded-xl border border-indigo-100 bg-indigo-50 text-4xl md:h-24 md:w-24">
-                                🚀
-                            </div>
-                            {/* Vision Text */}
-                            <div className="flex-grow">
-                                <h4 className="text-indigo-900 font-extrabold text-sm md:text-base uppercase mb-1">The Vision: Future-Ready STEM Campus</h4>
-                                <p className="text-slate-600 text-xs md:text-sm font-medium leading-snug">
-                                    A movement for India's next generation.<br />
-                                    <span className="text-indigo-600 font-bold">Every child learns with confidence .</span>
-                                </p>
-                            </div>
-                        </div>
+                        <AcademicCycleHeroVisual />
                     </div>
                 </div>
-
-                {/* --- PART 2: CHALLENGES & SOLUTION BLOCKS --- */}
-                <div className="container relative z-10 mx-auto px-4 sm:px-6">
-                    <div className="mx-auto grid max-w-6xl gap-6 md:grid-cols-2 md:gap-8 lg:gap-12">
-
-                        {/* Core Challenges Block */}
-                        <div className="bg-red-50 rounded-3xl p-8 md:p-10 border border-red-100 relative overflow-hidden group hover:shadow-xl transition-all">
-                            <div className="absolute top-0 right-0 bg-red-200 text-red-800 text-xs font-bold px-3 py-1 rounded-bl-xl">THE PROBLEM</div>
-                            <div className="mb-6">
-                                <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center text-3xl shadow-sm mb-4">⚠️</div>
-                                <h3 className="text-2xl md:text-3xl font-bold text-slate-900 mb-3">Core Challenges in Today's Learning </h3>
-                                <p className="text-slate-700 mb-6">
-                                    Curriculum is theoretical, conceptual gaps increase over time, and schools often lack diagnostic Tracking.
-                                </p>
-                                <button
-                                    onClick={() => openModal('challenges')}
-                                    className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-6 rounded-lg transition-colors flex items-center"
-                                >
-                                    More Info <ArrowRightIcon />
-                                </button>
-                            </div>
-                            {/* Decorative BG element */}
-                            <div className="absolute -bottom-10 -right-10 w-40 h-40 bg-red-200 rounded-full opacity-50 mix-blend-multiply filter blur-xl"></div>
+                <div className="container relative z-10 mx-auto grid grid-cols-2 gap-3 px-4 sm:grid-cols-4 sm:px-6">
+                    {[
+                        ['Plan', 'Curriculum architecture'],
+                        ['Teach', 'Interactive content'],
+                        ['Assess', 'OMR + tablet exams'],
+                        ['Improve', 'Actionable analytics'],
+                    ].map(([label, detail]) => (
+                        <div key={label} className="rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3 backdrop-blur-md">
+                            <div className="text-xs font-extrabold uppercase tracking-[0.16em] text-cyan-300">{label}</div>
+                            <div className="mt-1 text-sm font-semibold text-slate-300">{detail}</div>
                         </div>
-
-                        {/* Spectropy Solution Block */}
-                        <div className="bg-blue-50 rounded-3xl p-8 md:p-10 border border-blue-100 relative overflow-hidden group hover:shadow-xl transition-all">
-                            <div className="absolute top-0 right-0 bg-blue-200 text-blue-800 text-xs font-bold px-3 py-1 rounded-bl-xl">THE SOLUTION</div>
-                            <div className="mb-6">
-                                <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center text-3xl shadow-sm mb-4">💡</div>
-                                <h3 className="text-2xl md:text-3xl font-bold text-slate-900 mb-3">Spectropy IIT Foundation & STEM Solution</h3>
-                                <p className="text-slate-700 mb-6">
-                                    A comprehensive model with Structured Curriculum, AI Diagnostics, and Skill Development Ecosystem.
-                                </p>
-                                <button
-                                    onClick={() => openModal('solution')}
-                                    className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg transition-colors flex items-center"
-                                >
-                                    More Info <ArrowRightIcon />
-                                </button>
-                            </div>
-                            {/* Decorative BG element */}
-                            <div className="absolute -bottom-10 -right-10 w-40 h-40 bg-blue-200 rounded-full opacity-50 mix-blend-multiply filter blur-xl"></div>
-                        </div>
-
-                    </div>
+                    ))}
                 </div>
             </section>
+
+            <SchoolSolutionsJourney />
 
             {/* --- SCROLL 2: CHALLENGES & SOLUTIONS (USER REQUEST 3 & 4) --- */}
             <section id="why-foundation" className="py-1 bg-white">               
@@ -553,109 +663,77 @@ const LandingPage: React.FC = () => {
                 
             </section>
 
+            <AcademicServicesExplorer />
+
+            <ProductProofShowcase />
+
             <FutureFoundationSlider />
 
-            {/* --- SCROLL 3: PROGRAMS + TRUST + CTA (USER REQUEST 5) --- */}
-            <section id="courses" className="relative bg-slate-900 py-20 text-white sm:py-24">
+            <FoundationProgrammeExplorer onOpenProgramme={openModal} />
+
+            <SchoolImpactStrip />
+
+            {/* --- TRUST + PARTNERSHIP CTA --- */}
+            <section className="relative bg-slate-950 text-white">
                 <div className="container mx-auto px-4 sm:px-6">
-                    <div className="mb-12 text-center md:mb-16 md:text-left">
-                        <h2 className="text-3xl md:text-4xl font-bold mb-4">Programs Designed for Excellence</h2>
-                        <p className="text-slate-400 max-w-2xl">Tailored academic architectures for every student's potential.</p>
-                    </div>
-
-                    <div className="mb-16 grid gap-6 md:grid-cols-2 lg:mb-20 lg:grid-cols-4">
-
-                        {/* USER REQUEST 5: Future Foundation Program (New) */}
-                        <div className="bg-slate-800 rounded-2xl p-6 border border-slate-700 hover:border-blue-500 transition-all flex flex-col">
-                            <div className="mb-4"><FutureIcon /></div>
-                            <h3 className="text-xl font-bold mb-2">Future Foundation</h3>
-                            <p className="text-blue-300 font-medium mb-4 text-xs">Academic Core & Goals </p>
-                            <p className="text-slate-400 text-sm mb-6 flex-grow">Comprehensive blueprint bridging school curriculum with competitive excellence.</p>
-                            <button onClick={() => openModal('program-future')} className="text-blue-400 text-sm font-bold hover:text-white flex items-center self-start">
-                                More Info <ArrowRightIcon />
-                            </button>
-                        </div>
-
-                        {/* Catalyst Program */}
-                        <div className="bg-slate-800 rounded-2xl p-6 border border-slate-700 hover:border-teal-500 transition-all flex flex-col">
-                            <div className="mb-4"><CatalystIcon /></div>
-                            <h3 className="text-xl font-bold mb-2">Catalyst Program</h3>
-                            <p className="text-teal-300 font-medium mb-4 text-xs">Bridge to Competitive </p>
-                            <p className="text-slate-400 text-sm mb-6 flex-grow">80% Foundation + 20% Advanced.Targeting NEET, EAPCET, Olympiads.</p>
-                            <button onClick={() => openModal('program-catalyst')} className="text-teal-400 text-sm font-bold hover:text-white flex items-center self-start">
-                                More Info <ArrowRightIcon />
-                            </button>
-                        </div>
-
-                        {/* Maestro Program */}
-                        <div className="bg-slate-800 rounded-2xl p-6 border border-slate-700 hover:border-purple-500 transition-all transform md:-translate-y-4 shadow-2xl flex flex-col z-10">
-                            <div className="mb-4"><MaestroIcon /></div>
-                            <h3 className="text-xl font-bold mb-2">Maestro Program</h3>
-                            <p className="text-purple-300 font-medium mb-4 text-xs">Holistic Excellence </p>
-                            <p className="text-slate-400 text-sm mb-6 flex-grow">Vertical Expansion & Advanced Curriculum for JEE Main & Advanced.</p>
-                            <button onClick={() => openModal('program-maestro')} className="text-purple-400 text-sm font-bold hover:text-white flex items-center self-start">
-                                More Info <ArrowRightIcon />
-                            </button>
-                        </div>
-
-                        {/* Pioneer Program */}
-                        <div className="bg-slate-800 rounded-2xl p-6 border border-slate-700 hover:border-orange-500 transition-all flex flex-col">
-                            <div className="mb-4"><PioneerIcon /></div>
-                            <h3 className="text-xl font-bold mb-2">Pioneer Program</h3>
-                            <p className="text-orange-300 font-medium mb-4 text-xs">Elite Academic Program </p>
-                            <p className="text-slate-400 text-sm mb-6 flex-grow">Level 5 Mastery (Rank Decider) questions for top tier successful.</p>
-                            <button onClick={() => openModal('program-pioneer')} className="text-orange-400 text-sm font-bold hover:text-white flex items-center self-start">
-                                More Info <ArrowRightIcon />
-                            </button>
-                        </div>
-                    </div>
-
-                    {/* Happy Clients Slider - keep inside the Programs section */}
-                    <div id="happy-clients" className="mb-16 lg:mb-20">
+                    {/* Verified client feed; deduplicated by the slider component. */}
+                    <div id="happy-clients" className="landing-viewport-section">
                         <HappyClientsSlider />
                     </div>
 
                     {/* --- COMBINED CONTACT SECTION */}
-                    <div id="contact-footer" className="py-12 sm:py-16 lg:py-20">
-
-                        <div className="container mx-auto mb-10 px-4">
-                            <p className="text-center text-slate-400 text-xs font-extrabold uppercase tracking-[0.2em] mb-6">
-                                Trusted by Forward-Thinking Campuses
-                            </p>
-                            <div className="flex flex-wrap justify-center gap-8 opacity-50 grayscale transition-all duration-500 hover:grayscale-0 md:gap-8">
-                                {/* Visual Placeholders for Logos - Replace with <img /> if needed */}
-                                <h3 className="text-xl md:text-2xl font-serif font-bold text-slate-300 hover:text-slate-500 transition-colors cursor-default">CITY SCHOOL</h3>
-                                <h3 className="text-xl md:text-2xl font-mono font-bold text-slate-300 hover:text-slate-500 transition-colors cursor-default">GLOBAL ACADEMY</h3>
-                                <h3 className="text-xl md:text-2xl font-sans font-black italic text-slate-300 hover:text-slate-500 transition-colors cursor-default">STEM HIGH</h3>
-                                <h3 className="text-xl md:text-2xl font-serif font-bold text-slate-300 hover:text-slate-500 transition-colors cursor-default">FUTURE FOUNDATION</h3>
-                            </div>
-                        </div>
+                    <div id="contact-footer" className="landing-cinematic-section landing-viewport-section py-12 sm:py-16 lg:py-6">
 
                         {/* Main CTA & Contact Block */}
                         <div className="container mx-auto px-0">
-                            <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-blue-900 via-indigo-900 to-slate-900 p-5 shadow-2xl sm:rounded-[2.5rem] sm:p-6">
+                            <div className="mb-7 text-center lg:mb-8">
+                                <div className="text-xs font-extrabold uppercase tracking-[0.28em] text-blue-300">
+                                    Trusted by forward-thinking campuses
+                                </div>
+                                <div className="mt-6 grid w-full grid-cols-2 items-center justify-items-center gap-x-6 gap-y-4 px-4 text-center text-slate-500 sm:flex sm:justify-between sm:px-10 lg:mt-7">
+                                    <span className="flex min-h-8 items-center justify-center whitespace-nowrap font-serif text-xl font-black tracking-tight transition-colors duration-300 hover:text-slate-200 lg:text-2xl">CITY SCHOOL</span>
+                                    <span className="flex min-h-8 items-center justify-center whitespace-nowrap text-xl font-black tracking-tight transition-colors duration-300 hover:text-slate-200 lg:text-2xl">GLOBAL ACADEMY</span>
+                                    <span className="flex min-h-8 items-center justify-center whitespace-nowrap text-xl font-black italic tracking-tight transition-colors duration-300 hover:text-slate-200 lg:text-2xl">STEM HIGH</span>
+                                    <span className="flex min-h-8 items-center justify-center whitespace-nowrap font-serif text-xl font-black tracking-tight transition-colors duration-300 hover:text-slate-200 lg:text-2xl">FUTURE FOUNDATION</span>
+                                </div>
+                            </div>
+                            <div className="relative overflow-hidden rounded-[2rem] border border-cyan-200/15 bg-[radial-gradient(circle_at_18%_20%,rgba(34,211,238,.22),transparent_30%),radial-gradient(circle_at_82%_78%,rgba(99,102,241,.24),transparent_34%),linear-gradient(135deg,#07172c_0%,#0b2b5d_50%,#10172d_100%)] p-5 shadow-[0_40px_120px_-45px_rgba(34,211,238,.55)] sm:rounded-[2.5rem] sm:p-6">
 
                                 {/* Abstract Background Decor */}
                                 <div className="absolute top-0 right-0 -mt-20 -mr-20 w-80 h-80 bg-blue-500/20 rounded-full blur-3xl"></div>
                                 <div className="absolute bottom-0 left-0 -mb-20 -ml-20 w-80 h-80 bg-indigo-500/20 rounded-full blur-3xl"></div>
 
-                                <div className="relative z-10 flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center lg:gap-10">
+                                <div className="relative z-10 grid items-center gap-8 lg:grid-cols-[1.08fr_0.92fr] lg:gap-12">
 
                                     {/* LEFT: Heading & Actions */}
-                                    <div className="space-y-5 text-center lg:w-1/2 lg:text-left">
-                                        <h2 className="text-3xl font-extrabold leading-tight text-white md:text-5xl">
-                                            Ready to Build a <br />
-                                            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-teal-400">Future-Ready School?</span>
+                                    <div className="space-y-4 text-center lg:text-left">
+                                        <h2 className="text-3xl font-extrabold leading-tight text-white md:text-4xl">
+                                            Let’s Build a <br />
+                                            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-teal-400">Future-Ready School Together.</span>
                                         </h2>
                                         <p className="mx-auto max-w-md text-base leading-relaxed text-blue-200 sm:text-lg lg:mx-0">
-                                            Join the partner network transforming academic ecosystems. Let's discuss your school's vision today.
+                                            Tell us what your school wants to improve. We’ll help map the right programme, services and implementation support.
                                         </p>
                                         <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start pt-4">
+                                            <a
+                                                href="https://wa.me/919014341237?text=Hello%20Spectropy%2C%20I%20would%20like%20to%20book%20a%20school%20programme%20demo."
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="rounded-xl bg-cyan-400 px-6 py-3 text-center text-sm font-extrabold text-blue-950 transition-colors hover:bg-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200"
+                                            >
+                                                Book a school demo
+                                            </a>
+                                            <a
+                                                href="mailto:contact@spectropy.com?subject=School%20academic%20partnership%20enquiry"
+                                                className="rounded-xl border border-white/25 bg-white/10 px-6 py-3 text-center text-sm font-bold text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                                            >
+                                                Send an enquiry
+                                            </a>
                                         </div>
                                     </div>
 
                                     {/* RIGHT: Contact Details Card */}
-                                    <div className="w-full rounded-3xl border border-white/10 bg-white/5 p-5 shadow-xl backdrop-blur-md sm:p-6 md:p-8 lg:w-5/12">
+                                    <div className="w-full rounded-3xl border border-white/15 bg-white/[0.075] p-5 shadow-xl backdrop-blur-xl sm:p-6">
                                         <div className="space-y-3">
 
                                             {/* Address */}
