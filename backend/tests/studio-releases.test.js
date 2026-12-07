@@ -264,14 +264,14 @@ test('publishing accepts an authorized revision with optional Screen Scripts omi
   assert.deepEqual(insertedManifest.screen_scripts, []);
 });
 
-test('teacher current-release read comes only from session_releases and is tenant scoped', async (t) => {
+test('teacher current-release read comes only from session_releases and is program-assignment scoped', async (t) => {
   const originalQuery = pool.query;
   let executedSql = '';
   pool.query = async (text, params) => {
     const sql = normalizeSql(text);
     if (sql.includes('from session_releases')) {
       executedSql = sql;
-      assert.deepEqual(params, [25, 7]);
+      assert.deepEqual(params, [25]);
       return { rows: [{
         id: '101',
         client_id: 7,
@@ -527,7 +527,7 @@ test('published teaching materials expose Curriculum and a pinned Session Plan w
       }] };
     }
     assert.match(sql, /from session_releases/);
-    assert.deepEqual(params, [101, 7]);
+    assert.deepEqual(params, [101, null]);
     return { rows: [{
       id: 101,
       client_id: 7,
