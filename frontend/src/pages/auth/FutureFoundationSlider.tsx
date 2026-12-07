@@ -110,7 +110,7 @@ const FutureFoundationSlider = () => {
 
   return (
     <section 
-      className="landing-viewport-section w-full overflow-hidden bg-slate-50 px-4 py-8 font-sans md:px-4 lg:py-6"
+      className="landing-viewport-section w-full overflow-hidden bg-white px-4 py-8 font-sans md:px-4 lg:py-6"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >

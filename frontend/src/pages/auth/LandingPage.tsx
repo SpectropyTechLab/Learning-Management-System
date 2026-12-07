@@ -71,7 +71,7 @@ const ProgrammeFactSheet = ({ programme }: { programme: ProgrammeDetail }) => {
         : ['Grades 6–10', 'Curriculum mix', 'School timetable', 'Assessment plan'];
 
     return (
-        <div className="w-full max-w-6xl overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-2xl">
+        <div className="mx-auto w-full max-w-6xl overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-2xl">
             <div className={`h-2 w-full ${programme.accent}`} />
             <div className="grid gap-6 bg-slate-950 p-6 text-white md:grid-cols-[0.88fr_1.12fr] md:p-9">
                 <div className="flex flex-col justify-center">
@@ -153,6 +153,97 @@ const ProgrammeFactSheet = ({ programme }: { programme: ProgrammeDetail }) => {
                 </div>
             </div>
         </div>
+    );
+};
+
+type EbookProgrammeId = 'spark' | 'catalyst' | 'future-foundation' | 'maestro';
+
+const programmeEbooks: Record<EbookProgrammeId, {
+    programme: string;
+    folder: string;
+    accent: string;
+    books: Array<{ title: string; description: string; fileName: string }>;
+}> = {
+    spark: {
+        programme: 'Spark',
+        folder: 'spark',
+        accent: 'from-emerald-500 to-teal-700',
+        books: [
+            { title: 'Concept Book', description: 'Focused concepts for the selected SCERT learning scope.', fileName: 'Spark_Concept_Book.pdf' },
+            { title: 'Student Workbook', description: 'Guided practice aligned with the Spark teaching sequence.', fileName: 'Spark_Workbook.pdf' },
+        ],
+    },
+    catalyst: {
+        programme: 'Catalyst',
+        folder: 'catalyst',
+        accent: 'from-cyan-500 to-blue-700',
+        books: [
+            { title: 'Concept Book', description: 'School learning strengthened with measured advanced extension.', fileName: 'Catalyst_Concept_Book.pdf' },
+            { title: 'Student Workbook', description: 'Application practice mapped to the Catalyst pathway.', fileName: 'Catalyst_Workbook.pdf' },
+        ],
+    },
+    'future-foundation': {
+        programme: 'Future Foundation',
+        folder: 'future-foundation',
+        accent: 'from-violet-500 to-indigo-800',
+        books: [
+            { title: 'Concept Book', description: 'Complete NCERT/SCERT concept development for structured learning.', fileName: 'Future_Foundation_Concept_Book.pdf' },
+            { title: 'Student Workbook', description: 'Progressive practice supporting complete curriculum mastery.', fileName: 'Future_Foundation_Workbook.pdf' },
+        ],
+    },
+    maestro: {
+        programme: 'Maestro',
+        folder: 'maestro',
+        accent: 'from-amber-500 to-orange-700',
+        books: [
+            { title: 'Concept Book', description: 'Advanced concepts and disciplined problem-solving methods.', fileName: 'Maestro_Concept_Book.pdf' },
+            { title: 'Student Workbook', description: 'Higher-order practice for the Maestro academic pathway.', fileName: 'Maestro_Workbook.pdf' },
+        ],
+    },
+};
+
+const ProgrammeEbookShelf = ({ programmeId }: { programmeId: EbookProgrammeId }) => {
+    const shelf = programmeEbooks[programmeId];
+
+    return (
+        <section className="mx-auto w-full max-w-6xl overflow-hidden rounded-[2rem] border border-blue-100 bg-white p-5 shadow-xl shadow-blue-950/5 sm:p-7">
+            <div>
+                <div>
+                    <div className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#0b2b5d]">Programme e-books</div>
+                    <h2 className="mt-2 text-2xl font-black text-slate-950 sm:text-3xl">Explore the {shelf.programme} learning materials</h2>
+                    <p className="mt-2 max-w-2xl text-sm font-medium leading-6 text-slate-600">Open a sample concept book or workbook to review the programme’s learning structure and content quality.</p>
+                </div>
+            </div>
+
+            <div className="mt-6 grid gap-5 md:grid-cols-2">
+                {shelf.books.map((book, index) => {
+                    const href = `/landing-proof/programme-ebooks/${shelf.folder}/${book.fileName}`;
+                    return (
+                        <a
+                            key={book.fileName}
+                            href={href}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="group grid min-h-60 grid-cols-[8.5rem_1fr] overflow-hidden rounded-3xl border border-slate-200 bg-slate-50 text-left transition-all duration-300 hover:-translate-y-1 hover:border-blue-200 hover:bg-white hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b2b5d]"
+                        >
+                            <div className={`relative m-4 mr-0 overflow-hidden rounded-r-xl rounded-l-sm bg-gradient-to-br ${shelf.accent} p-4 text-white shadow-[10px_14px_25px_rgba(15,23,42,.22)]`}>
+                                <div className="absolute inset-y-0 left-0 w-2 bg-black/15" />
+                                <div className="text-[10px] font-black uppercase tracking-[0.16em] text-white/70">Spectropy</div>
+                                <div className="mt-7 text-lg font-black leading-tight">{book.title}</div>
+                                <div className="mt-3 h-px w-10 bg-white/50" />
+                                <div className="mt-3 text-[10px] font-bold leading-4 text-white/75">{shelf.programme}</div>
+                                <motion.div className="absolute -bottom-8 -right-8 h-24 w-24 rounded-full border border-white/20" animate={{ scale: [0.9, 1.08, 0.9] }} transition={{ duration: 4 + index, repeat: Infinity, ease: 'easeInOut' }} />
+                            </div>
+                            <div className="flex flex-col justify-center p-5">
+                                <div className="text-xs font-extrabold uppercase tracking-[0.16em] text-blue-700">E-book {String(index + 1).padStart(2, '0')}</div>
+                                <h3 className="mt-2 text-xl font-black text-slate-950">{book.title}</h3>
+                                <p className="mt-2 text-sm font-medium leading-6 text-slate-600">{book.description}</p>
+                            </div>
+                        </a>
+                    );
+                })}
+            </div>
+        </section>
     );
 };
 
@@ -398,7 +489,7 @@ const LandingPage: React.FC = () => {
 
     // Happy clients slider is rendered directly below the Programs section.
     return (
-        <div className="min-h-screen bg-slate-50 font-sans text-slate-800 relative">
+        <div className="relative min-h-screen bg-white font-sans text-slate-800">
             <LandingSoundControl />
 
             {/* --- MODALS (Overlays) --- */}
@@ -424,21 +515,30 @@ const LandingPage: React.FC = () => {
                             </button>
                         )}
 
-                        <div className="container mx-auto flex min-h-full items-center justify-center px-4 py-16 sm:px-6">
+                        <div className="container mx-auto flex min-h-full items-start justify-center px-4 py-16 sm:px-6">
                             {/* Content for Programs Modal */}
                             {/* --- 1. FUTURE FOUNDATION MODAL (Detailed View) --- */}
                             {activeModal === 'program-future' && (
-                                < Programfuturefoundation/>
+                                <div className="w-full space-y-8">
+                                    <Programfuturefoundation />
+                                    <ProgrammeEbookShelf programmeId="future-foundation" />
+                                </div>
                             )}
 
                             {/* --- 2. CATALYST PROGRAM MODAL (Detailed View) --- */}
                             {activeModal === 'program-catalyst' && (
-                                < Programcatalyst />
+                                <div className="w-full space-y-8">
+                                    <Programcatalyst />
+                                    <ProgrammeEbookShelf programmeId="catalyst" />
+                                </div>
                             )}
 
                             {/* --- 3. MAESTRO PROGRAM MODAL (Detailed View) --- */}
                             {activeModal === 'program-maestro' && (
-                              <Programmaestro/>
+                                <div className="w-full space-y-8">
+                                    <Programmaestro />
+                                    <ProgrammeEbookShelf programmeId="maestro" />
+                                </div>
                             )}
                             {/* --- 4. PIONEER PROGRAM MODAL (Detailed View) --- */}
                             {activeModal === 'program-pioneer' && (
@@ -446,7 +546,10 @@ const LandingPage: React.FC = () => {
                             )}
 
                             {activeModal === 'program-spark' && (
-                                <ProgrammeFactSheet programme={programmes.find((programme) => programme.id === 'spark')!} />
+                                <div className="w-full space-y-8">
+                                    <ProgrammeFactSheet programme={programmes.find((programme) => programme.id === 'spark')!} />
+                                    <ProgrammeEbookShelf programmeId="spark" />
+                                </div>
                             )}
 
                             {activeModal === 'program-techno' && (
@@ -471,7 +574,7 @@ const LandingPage: React.FC = () => {
 
             {/* --- HEADER --- */}
             <header
-                className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${isScrolled ? 'bg-white shadow-md py-2' : 'bg-transparent py-4'
+                className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${isScrolled ? 'bg-white shadow-md py-2' : 'bg-white/90 py-4 backdrop-blur-md'
                     }`}
             >
                 <div className="container mx-auto flex items-center justify-between gap-3 px-4 md:px-6">
@@ -495,21 +598,21 @@ const LandingPage: React.FC = () => {
                             <button
                                 key={item.label}
                                 onClick={() => scrollToSection(item.target)}
-                                className={`text-sm font-semibold transition-colors ${isScrolled ? 'text-slate-600 hover:text-blue-700' : 'text-slate-300 hover:text-white'}`}
+                                className="text-sm font-semibold text-slate-600 transition-colors hover:text-[#0b2b5d]"
                             >
                                 {item.label}
                             </button>
                         ))}
                         <button
                             onClick={() => openModal('Awards/Rewards')}
-                            className={`hidden text-sm font-semibold transition-colors xl:inline-flex ${isScrolled ? 'text-slate-600 hover:text-blue-700' : 'text-slate-300 hover:text-white'}`}
+                            className="hidden text-sm font-semibold text-slate-600 transition-colors hover:text-[#0b2b5d] xl:inline-flex"
                         >
                             Awards/Rewards
                         </button>
 
                         <button
                             onClick={() => setActiveModal('events')}
-                            className={`hidden text-sm font-semibold transition-colors xl:inline-flex ${isScrolled ? 'text-slate-600 hover:text-blue-700' : 'text-slate-300 hover:text-white'}`}
+                            className="hidden text-sm font-semibold text-slate-600 transition-colors hover:text-[#0b2b5d] xl:inline-flex"
                         >
                             Client Services
                         </button>
@@ -517,7 +620,7 @@ const LandingPage: React.FC = () => {
                         {/* USER REQUEST 6: Contact Button */}
                         <button
                             onClick={() => scrollToSection('contact-footer')}
-                            className={`text-sm font-semibold transition-colors ${isScrolled ? 'text-slate-600 hover:text-blue-700' : 'text-slate-300 hover:text-white'}`}
+                            className="text-sm font-semibold text-slate-600 transition-colors hover:text-[#0b2b5d]"
                         >
                             Contact
                         </button>
@@ -526,7 +629,7 @@ const LandingPage: React.FC = () => {
                         <div className="relative">
                             <button
                                 onClick={() => setShowLoginOptions(!showLoginOptions)}
-                                className="flex items-center rounded-full bg-blue-600 px-5 py-2 text-sm font-bold text-white shadow-sm transition-all hover:bg-blue-700 hover:shadow-md"
+                                className="flex items-center rounded-full bg-[#0b2b5d] px-5 py-2 text-sm font-bold text-white shadow-sm transition-all hover:bg-[#071b3b] hover:shadow-md"
                             >
                                 Login
                                 <svg className="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
@@ -598,36 +701,36 @@ const LandingPage: React.FC = () => {
             </header>
 
             {/* --- SCROLL 1: HERO + PURPOSE --- */}
-            <section id="home" className="relative flex min-h-[100svh] flex-col overflow-hidden bg-[#061426] pb-6 pt-24 text-white sm:pt-28 lg:pb-5">
-                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_14%_20%,rgba(37,99,235,0.30),transparent_34%),radial-gradient(circle_at_84%_38%,rgba(34,211,238,0.20),transparent_30%),linear-gradient(120deg,#061426_0%,#0a1e3d_48%,#061426_100%)]"></div>
-                <div className="pointer-events-none absolute inset-0 opacity-[0.08] [background-image:linear-gradient(rgba(255,255,255,.4)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.4)_1px,transparent_1px)] [background-size:72px_72px] [mask-image:linear-gradient(to_bottom,black,transparent_88%)]"></div>
+            <section id="home" className="relative flex min-h-[100svh] flex-col overflow-hidden bg-white pb-6 pt-24 text-slate-950 sm:pt-28 lg:pb-5">
+                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_14%_20%,rgba(37,99,235,0.10),transparent_34%),radial-gradient(circle_at_84%_38%,rgba(34,211,238,0.10),transparent_30%),linear-gradient(120deg,#ffffff_0%,#f8fbff_48%,#ffffff_100%)]"></div>
+                <div className="pointer-events-none absolute inset-0 opacity-[0.28] [background-image:linear-gradient(rgba(37,99,235,.10)_1px,transparent_1px),linear-gradient(90deg,rgba(37,99,235,.10)_1px,transparent_1px)] [background-size:72px_72px] [mask-image:linear-gradient(to_bottom,black,transparent_88%)]"></div>
 
                 {/* --- PART 1: HERO TEXT & BRIDGE VISUAL --- */}
                 <div className="container relative z-10 mx-auto mb-5 grid flex-1 items-center gap-8 px-4 sm:px-6 lg:min-h-0 lg:grid-cols-2 lg:gap-10">
 
                     {/* Text Content */}
                     <div className="space-y-6 text-center lg:text-left">
-                        <div className="inline-flex items-center gap-2 rounded-full border border-cyan-300/25 bg-cyan-300/10 px-4 py-2 text-[11px] font-extrabold uppercase tracking-[0.2em] text-cyan-200 backdrop-blur">
-                            <span className="h-1.5 w-1.5 rounded-full bg-cyan-300 shadow-[0_0_12px_rgba(103,232,249,1)]"></span>
+                        <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50/90 px-4 py-2 text-[11px] font-extrabold uppercase tracking-[0.2em] text-blue-800 backdrop-blur">
+                            <span className="h-1.5 w-1.5 rounded-full bg-cyan-500 shadow-[0_0_12px_rgba(6,182,212,.55)]"></span>
                             The school academic excellence partner
                         </div>
-                        <h1 className="text-4xl font-extrabold leading-[1.04] tracking-[-0.035em] text-white sm:text-[2.75rem] md:text-5xl xl:text-[3.65rem]">
-                            Turn every classroom into a <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-blue-300 to-violet-300">measurable learning system.</span>
+                        <h1 className="text-4xl font-extrabold leading-[1.04] tracking-[-0.035em] text-slate-950 sm:text-[2.75rem] md:text-5xl xl:text-[3.65rem]">
+                            Turn every classroom into a <span className="bg-gradient-to-r from-cyan-500 via-blue-600 to-violet-600 bg-clip-text text-transparent">measurable learning system.</span>
                         </h1>
-                        <p className="mx-auto max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg md:text-xl lg:mx-0">
+                        <p className="mx-auto max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg md:text-xl lg:mx-0">
                             Spectropy connects curriculum, classroom experiences, books, assessments and learning intelligence—so schools can see what is being taught, understood and improved.
                         </p>
 
                         <div className="flex flex-col justify-center gap-3 pt-2 sm:flex-row lg:justify-start">
                             <button
                                 onClick={() => scrollToSection('programmes')}
-                                className="flex items-center justify-center rounded-xl bg-cyan-300 px-6 py-4 text-base font-extrabold text-blue-950 shadow-[0_18px_45px_-16px_rgba(103,232,249,.8)] transition-all duration-300 hover:-translate-y-1 hover:bg-cyan-200 hover:shadow-[0_24px_55px_-16px_rgba(103,232,249,.9)] sm:px-8 sm:text-lg"
+                                className="flex items-center justify-center rounded-xl bg-[#0b2b5d] px-6 py-4 text-base font-extrabold text-white shadow-[0_18px_45px_-16px_rgba(11,43,93,.55)] transition-all duration-300 hover:-translate-y-1 hover:bg-[#071b3b] hover:shadow-[0_24px_55px_-16px_rgba(11,43,93,.65)] sm:px-8 sm:text-lg"
                             >
                                 Explore programmes
                             </button>
                             <button
                                 onClick={() => scrollToSection('solutions')}
-                                className="flex items-center justify-center rounded-xl border border-white/20 bg-white/10 px-6 py-4 text-base font-bold text-white backdrop-blur transition-all duration-300 hover:-translate-y-1 hover:border-cyan-300/50 hover:bg-white/15 sm:px-8 sm:text-lg"
+                                className="flex items-center justify-center rounded-xl border border-blue-200 bg-white/80 px-6 py-4 text-base font-bold text-blue-950 shadow-sm backdrop-blur transition-all duration-300 hover:-translate-y-1 hover:border-blue-400 hover:bg-blue-50 sm:px-8 sm:text-lg"
                             >
                                 See how Spectropy helps
                             </button>
@@ -646,9 +749,9 @@ const LandingPage: React.FC = () => {
                         ['Assess', 'OMR + tablet exams'],
                         ['Improve', 'Actionable analytics'],
                     ].map(([label, detail]) => (
-                        <div key={label} className="rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3 backdrop-blur-md">
-                            <div className="text-xs font-extrabold uppercase tracking-[0.16em] text-cyan-300">{label}</div>
-                            <div className="mt-1 text-sm font-semibold text-slate-300">{detail}</div>
+                        <div key={label} className="rounded-2xl border border-blue-100 bg-white/75 px-4 py-3 shadow-sm backdrop-blur-md">
+                            <div className="text-xs font-extrabold uppercase tracking-[0.16em] text-blue-700">{label}</div>
+                            <div className="mt-1 text-sm font-semibold text-slate-600">{detail}</div>
                         </div>
                     ))}
                 </div>
@@ -674,7 +777,7 @@ const LandingPage: React.FC = () => {
             <SchoolImpactStrip />
 
             {/* --- TRUST + PARTNERSHIP CTA --- */}
-            <section className="relative bg-slate-950 text-white">
+            <section className="relative bg-white text-slate-950">
                 <div className="container mx-auto px-4 sm:px-6">
                     {/* Verified client feed; deduplicated by the slider component. */}
                     <div id="happy-clients" className="landing-viewport-section">
@@ -687,14 +790,14 @@ const LandingPage: React.FC = () => {
                         {/* Main CTA & Contact Block */}
                         <div className="container mx-auto px-0">
                             <div className="mb-7 text-center lg:mb-8">
-                                <div className="text-xs font-extrabold uppercase tracking-[0.28em] text-blue-300">
+                                <div className="text-xs font-extrabold uppercase tracking-[0.28em] text-[#0b2b5d]">
                                     Trusted by forward-thinking campuses
                                 </div>
                                 <div className="mt-6 grid w-full grid-cols-2 items-center justify-items-center gap-x-6 gap-y-4 px-4 text-center text-slate-500 sm:flex sm:justify-between sm:px-10 lg:mt-7">
-                                    <span className="flex min-h-8 items-center justify-center whitespace-nowrap font-serif text-xl font-black tracking-tight transition-colors duration-300 hover:text-slate-200 lg:text-2xl">CITY SCHOOL</span>
-                                    <span className="flex min-h-8 items-center justify-center whitespace-nowrap text-xl font-black tracking-tight transition-colors duration-300 hover:text-slate-200 lg:text-2xl">GLOBAL ACADEMY</span>
-                                    <span className="flex min-h-8 items-center justify-center whitespace-nowrap text-xl font-black italic tracking-tight transition-colors duration-300 hover:text-slate-200 lg:text-2xl">STEM HIGH</span>
-                                    <span className="flex min-h-8 items-center justify-center whitespace-nowrap font-serif text-xl font-black tracking-tight transition-colors duration-300 hover:text-slate-200 lg:text-2xl">FUTURE FOUNDATION</span>
+                                    <span className="flex min-h-8 items-center justify-center whitespace-nowrap font-serif text-xl font-black tracking-tight transition-colors duration-300 hover:text-[#0b2b5d] lg:text-2xl">CITY SCHOOL</span>
+                                    <span className="flex min-h-8 items-center justify-center whitespace-nowrap text-xl font-black tracking-tight transition-colors duration-300 hover:text-[#0b2b5d] lg:text-2xl">GLOBAL ACADEMY</span>
+                                    <span className="flex min-h-8 items-center justify-center whitespace-nowrap text-xl font-black italic tracking-tight transition-colors duration-300 hover:text-[#0b2b5d] lg:text-2xl">STEM HIGH</span>
+                                    <span className="flex min-h-8 items-center justify-center whitespace-nowrap font-serif text-xl font-black tracking-tight transition-colors duration-300 hover:text-[#0b2b5d] lg:text-2xl">FUTURE FOUNDATION</span>
                                 </div>
                             </div>
                             <div className="relative overflow-hidden rounded-[2rem] border border-cyan-200/15 bg-[radial-gradient(circle_at_18%_20%,rgba(34,211,238,.22),transparent_30%),radial-gradient(circle_at_82%_78%,rgba(99,102,241,.24),transparent_34%),linear-gradient(135deg,#07172c_0%,#0b2b5d_50%,#10172d_100%)] p-5 shadow-[0_40px_120px_-45px_rgba(34,211,238,.55)] sm:rounded-[2.5rem] sm:p-6">
@@ -719,7 +822,7 @@ const LandingPage: React.FC = () => {
                                                 href="https://wa.me/919014341237?text=Hello%20Spectropy%2C%20I%20would%20like%20to%20book%20a%20school%20programme%20demo."
                                                 target="_blank"
                                                 rel="noreferrer"
-                                                className="rounded-xl bg-cyan-400 px-6 py-3 text-center text-sm font-extrabold text-blue-950 transition-colors hover:bg-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200"
+                                                className="rounded-xl bg-[#0b2b5d] px-6 py-3 text-center text-sm font-extrabold text-white transition-colors hover:bg-[#071b3b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
                                             >
                                                 Book a school demo
                                             </a>

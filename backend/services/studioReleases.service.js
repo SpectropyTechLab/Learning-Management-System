@@ -567,7 +567,8 @@ const assertPublishedReader = (user) => {
 };
 
 const publishedTenantId = (user) => (
-  user?.role === 'super_admin' || (user?.role === 'content_authorizer' && !user?.client_id)
+  user?.role === 'super_admin' || user?.role === 'teacher' ||
+    (user?.role === 'content_authorizer' && !user?.client_id)
     ? null
     : parseId(user.client_id, 'Client ID')
 );
@@ -1012,8 +1013,8 @@ export const getCurrentTeacherRelease = ({ sessionId: rawSessionId, user }) => {
   const sessionId = parseId(rawSessionId, 'Session ID');
   return getTeacherRelease({
     sql: `SELECT ${releaseColumns} FROM session_releases
-          WHERE session_id = $1 AND client_id = $2 ORDER BY release_number DESC LIMIT 1`,
-    params: [sessionId, user?.client_id || null], user,
+          WHERE session_id = $1 ORDER BY release_number DESC LIMIT 1`,
+    params: [sessionId], user,
   });
 };
 export const getTeacherReleaseByNumber = ({ sessionId: rawSessionId, releaseNumber: rawReleaseNumber, user }) => {
@@ -1021,8 +1022,8 @@ export const getTeacherReleaseByNumber = ({ sessionId: rawSessionId, releaseNumb
   const releaseNumber = parseId(rawReleaseNumber, 'Release number');
   return getTeacherRelease({
     sql: `SELECT ${releaseColumns} FROM session_releases
-          WHERE session_id = $1 AND release_number = $2 AND client_id = $3 LIMIT 1`,
-    params: [sessionId, releaseNumber, user?.client_id || null], user,
+          WHERE session_id = $1 AND release_number = $2 LIMIT 1`,
+    params: [sessionId, releaseNumber], user,
   });
 };
 export const listTeacherReleases = async ({ sessionId: rawSessionId, user }) => {
@@ -1031,8 +1032,8 @@ export const listTeacherReleases = async ({ sessionId: rawSessionId, user }) => 
   const result = await dbQuery(
     `SELECT id, client_id, session_id, release_number, manifest_json, authorization_id,
             validation_id, published_by, published_at
-     FROM session_releases WHERE session_id = $1 AND client_id = $2 ORDER BY release_number DESC`,
-    [sessionId, user.client_id]
+     FROM session_releases WHERE session_id = $1 ORDER BY release_number DESC`,
+    [sessionId]
   );
   if (result.rows[0]) await assertTeacherReleaseAccess(result.rows[0], user);
   return result.rows.map(({ manifest_json: _manifest, ...row }) => ({

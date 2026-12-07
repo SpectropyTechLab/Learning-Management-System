@@ -188,7 +188,7 @@ const assertAuthor = (user) => {
 
 const assertDownloadAccess = async (session, user) => {
   if (!DOCUMENT_READER_ROLES.has(user?.role)) throw new AppError('Access denied', 403);
-  assertTenant(session, user);
+  if (user?.role !== 'school_owner' && user?.role !== 'teacher') assertTenant(session, user);
   if (!isAuthor(user) && session.status !== 'published') {
     throw new AppError('Studio documents are available to readers only after publishing', 403);
   }

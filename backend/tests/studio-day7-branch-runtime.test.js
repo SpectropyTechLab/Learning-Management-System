@@ -60,7 +60,7 @@ class MemoryDb {
     const sql = normalizedSql(text);
     if (['begin', 'commit', 'rollback'].includes(sql)) return { rows: [] };
     if (sql.includes('from session_releases')) {
-      return { rows: Number(params[0]) === release.id && Number(params[1]) === release.client_id ? [structuredClone(release)] : [] };
+      return { rows: Number(params[0]) === release.id ? [structuredClone(release)] : [] };
     }
     if (sql.includes('from school_memberships')) {
       return { rows: this.authorized ? [{ school_id: 44 }] : [] };

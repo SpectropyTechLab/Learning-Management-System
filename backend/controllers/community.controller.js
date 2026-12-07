@@ -86,20 +86,22 @@ export const getCommunityContent = async (req, res) => {
       ORDER BY date DESC
     `);
 
-    // Transform media (JSONB array) into desired format
-    const formattedData = result.rows.map(row => {
+    // Expose every media item as its own event card. A community entry can
+    // contain multiple images/videos, so selecting media[0] hid the rest.
+    const formattedData = result.rows.flatMap(row => {
       const mediaArray = Array.isArray(row.media) ? row.media : [];
-      const firstMedia = mediaArray[0] || null;
 
-      return {
-        id: row.id,
-        school: row.school,
-        date: row.date,
-        title: row.title,
-        description: row.description,
-        type: firstMedia?.type || 'image', // assuming media items have { url, type }
-        src: firstMedia?.url || '',
-      };
+      return mediaArray
+        .filter(mediaItem => mediaItem?.url)
+        .map((mediaItem, mediaIndex) => ({
+          id: `${row.id}-${mediaIndex}`,
+          school: row.school,
+          date: row.date,
+          title: row.title,
+          description: row.description,
+          type: mediaItem.type || 'image',
+          src: mediaItem.url,
+        }));
     });
 
     res.status(200).json({ success: true, data: formattedData });

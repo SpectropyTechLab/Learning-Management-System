@@ -141,7 +141,7 @@ const AwardsCabinet: React.FC = () => {
   const certificates = awardData.filter(item => item.category === 'certificate');
 
   return (
-    <div className="w-full max-w-6xl mx-auto pb-12  max-h-[95vh] overflow-y-auto overflow-x-hidden">
+    <div className="mx-auto w-full max-w-6xl overflow-x-hidden pb-12">
       <div className="max-w-7xl mx-auto">
         
         {/* Hero Section */}
