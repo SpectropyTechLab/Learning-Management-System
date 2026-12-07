@@ -45,6 +45,16 @@ test('teacher player keeps Gap Bridge separate from Branching and returns to the
   assert.match(player, /previewMode=\{previewMode\} gapBridgeContext/);
 });
 
+test('embedded published Screen viewer omits the surrounding player interface', () => {
+  const player = read('../../frontend/src/features/teaching-studio/StudioSessionPlayerPage.tsx');
+  assert.match(player, /get\('embed'\) === '1'/);
+  assert.match(player, /if \(embedMode\) \{/);
+  assert.match(player, /data-studio-screen-embed/);
+  assert.match(player, /title="Embedded Screen"[^>]*presentationMode/);
+  assert.match(player, /immersiveViewport/);
+  assert.match(player, /if \(audienceMode \|\| embedMode\) return/);
+});
+
 test('Gap Bridge resource authorization is limited to the resolved Screen', () => {
   const service = read('../services/studioReleases.service.js');
   const api = read('../../frontend/src/features/teaching-studio/api/studioPublishedApi.ts');
