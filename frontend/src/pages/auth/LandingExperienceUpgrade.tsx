@@ -193,7 +193,7 @@ export const AcademicCycleHeroVisual = () => {
               onClick={() => setActiveIndex(index)}
               aria-pressed={selected}
               className={`flex min-w-[5.2rem] flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-extrabold transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                selected ? 'bg-blue-700 text-white shadow-lg shadow-blue-600/25' : 'text-slate-500 hover:-translate-y-0.5 hover:bg-blue-50 hover:text-blue-800'
+                selected ? 'bg-[#0b2b5d] text-white shadow-lg shadow-blue-950/25' : 'text-slate-500 hover:-translate-y-0.5 hover:bg-blue-50 hover:text-[#0b2b5d]'
               }`}
             >
               <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -212,43 +212,42 @@ export const SchoolSolutionsJourney = () => {
   const active = schoolSolutions[activeIndex];
 
   return (
-    <section id="solutions" className="landing-cinematic-section landing-viewport-section relative overflow-hidden bg-[#061426] py-12 text-white lg:py-6 xl:py-8">
-      <div className="pointer-events-none absolute -left-56 top-20 h-[34rem] w-[34rem] rounded-full border border-cyan-300/15 shadow-[0_0_110px_rgba(34,211,238,.18)]" />
-      <div className="pointer-events-none absolute -right-56 -top-40 h-[38rem] w-[38rem] rounded-full border border-blue-400/20 shadow-[0_0_120px_rgba(59,130,246,.22)]" />
-      <div className="pointer-events-none absolute inset-0 opacity-[0.055] [background-image:linear-gradient(rgba(255,255,255,.5)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.5)_1px,transparent_1px)] [background-size:68px_68px]" />
+    <section id="solutions" className="landing-cinematic-section landing-viewport-section relative overflow-hidden bg-white py-12 text-slate-950 lg:py-6 xl:py-8">
+      <div className="pointer-events-none absolute -left-56 top-20 h-[34rem] w-[34rem] rounded-full border border-cyan-200/35 shadow-[0_0_110px_rgba(34,211,238,.10)]" />
+      <div className="pointer-events-none absolute -right-56 -top-40 h-[38rem] w-[38rem] rounded-full border border-blue-200/45 shadow-[0_0_120px_rgba(59,130,246,.12)]" />
+      <div className="pointer-events-none absolute inset-0 opacity-[0.22] [background-image:linear-gradient(rgba(37,99,235,.10)_1px,transparent_1px),linear-gradient(90deg,rgba(37,99,235,.10)_1px,transparent_1px)] [background-size:68px_68px] [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" />
 
       <div className="landing-section-frame container relative mx-auto px-4 sm:px-6">
         <SectionHeading
           eyebrow="Problems schools need solved"
           title="Every challenge connects to an academic action"
           description="Spectropy brings curriculum, teaching support, assessment and intelligence into one continuous improvement system."
-          light
         />
 
-        <div className="mx-auto grid max-w-7xl gap-5 lg:grid-cols-[0.46fr_0.54fr] lg:gap-4">
-          <div className="relative rounded-[2rem] border border-cyan-300/15 bg-white/[0.045] p-3 shadow-2xl backdrop-blur-xl sm:p-4">
-            <div className="pointer-events-none absolute bottom-8 left-[2.05rem] top-8 hidden w-px bg-gradient-to-b from-cyan-300/70 via-white/20 to-blue-500/30 lg:block" />
-            <div className="grid gap-2 sm:grid-cols-2">
+        <div className="mx-auto grid max-w-7xl items-stretch gap-5 lg:grid-cols-2 lg:gap-4">
+          <div className="relative rounded-[2rem] border border-slate-200 bg-white p-3 shadow-xl shadow-slate-900/5 backdrop-blur-xl sm:p-4 lg:h-[clamp(32rem,61vh,36rem)]">
+            <div className="pointer-events-none absolute bottom-8 left-[2.05rem] top-8 hidden w-px bg-gradient-to-b from-cyan-400/70 via-blue-200/60 to-[#0b2b5d]/30 lg:block" />
+            <div className="grid h-full auto-rows-fr gap-2 sm:grid-cols-2 lg:grid-rows-4">
             {schoolSolutions.map((item, index) => (
               <button
                 key={item.challenge}
                 type="button"
                 onClick={() => setActiveIndex(index)}
                 aria-pressed={activeIndex === index}
-                className={`group relative min-h-[6.25rem] overflow-hidden rounded-2xl border text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
+                className={`group relative grid min-h-[6.25rem] grid-rows-[3.5rem_1fr] overflow-hidden rounded-2xl border text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 lg:min-h-0 ${
                   activeIndex === index
-                    ? 'border-cyan-300/70 bg-gradient-to-r from-blue-600/40 to-cyan-400/10 text-white shadow-[0_12px_34px_-18px_rgba(34,211,238,.95)]'
-                    : 'border-white/10 bg-white/[0.045] text-slate-300 hover:-translate-y-0.5 hover:border-white/25 hover:bg-white/[0.08] hover:text-white'
+                    ? 'border-[#0b2b5d] bg-[#0b2b5d] text-white shadow-[0_12px_34px_-18px_rgba(11,43,93,.65)]'
+                    : 'border-slate-200 bg-white text-slate-700 hover:-translate-y-0.5 hover:border-blue-200 hover:bg-blue-50 hover:text-[#0b2b5d]'
                 }`}
               >
-                <span className={`absolute left-2 top-2 z-20 flex h-7 w-7 items-center justify-center rounded-full border text-[11px] font-extrabold backdrop-blur ${activeIndex === index ? 'border-cyan-200 bg-cyan-300 text-blue-950' : 'border-white/25 bg-slate-950/75 text-slate-200'}`}>
+                <span className={`absolute left-2 top-2 z-20 flex h-7 w-7 items-center justify-center rounded-full border text-[11px] font-extrabold backdrop-blur ${activeIndex === index ? 'border-cyan-200 bg-cyan-300 text-blue-950' : 'border-blue-100 bg-white/90 text-[#0b2b5d]'}`}>
                   {String(index + 1).padStart(2, '0')}
                 </span>
-                <span className="relative block h-14 overflow-hidden border-b border-white/10">
+                <span className="relative block h-full overflow-hidden border-b border-white/10">
                   <img src={item.image} alt="" aria-hidden="true" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110" />
                   <span className="absolute inset-0 bg-gradient-to-t from-slate-950/70 to-transparent" />
                 </span>
-                <span className="block px-3 py-2 text-xs font-bold leading-4 sm:text-[13px]">{item.challenge}</span>
+                <span className="flex items-center px-3 py-2 text-xs font-bold leading-4 sm:text-[13px]">{item.challenge}</span>
               </button>
             ))}
             </div>
@@ -530,7 +529,7 @@ export const AcademicServicesExplorer = () => {
   const groupIcons = [LibraryBig, Laptop, ClipboardCheck, Users];
 
   return (
-    <section id="services" className="landing-viewport-section bg-slate-50 py-12 lg:py-6 xl:py-8">
+    <section id="services" className="landing-viewport-section bg-white py-12 lg:py-6 xl:py-8">
       <div className="landing-section-frame container mx-auto px-4 sm:px-6">
         <SectionHeading
           eyebrow="Academic services and support"
@@ -550,7 +549,7 @@ export const AcademicServicesExplorer = () => {
                   onClick={() => setActiveId(group.id)}
                   aria-pressed={selected}
                   className={`flex items-center gap-3 border-b border-slate-200 px-5 py-4 text-left transition-colors last:border-b-0 md:border-b-0 md:border-r md:last:border-r-0 ${
-                    selected ? 'bg-blue-700 text-white' : 'bg-white text-slate-700 hover:bg-blue-50'
+                    selected ? 'bg-[#0b2b5d] text-white' : 'bg-white text-slate-700 hover:bg-blue-50'
                   }`}
                 >
                   <Icon className={`h-5 w-5 shrink-0 ${selected ? 'text-cyan-200' : 'text-blue-700'}`} aria-hidden="true" />
@@ -635,19 +634,18 @@ export const FoundationProgrammeExplorer = ({ onOpenProgramme }: ProgrammeExplor
   const active = programmes.find((programme) => programme.id === activeId) ?? programmes[2];
 
   return (
-    <section id="programmes" className="landing-viewport-section relative overflow-hidden bg-slate-950 py-12 text-white lg:py-6 xl:py-8">
-      <div className="absolute -left-24 top-1/3 h-80 w-80 rounded-full bg-cyan-500/10 blur-3xl" />
-      <div className="absolute -right-24 top-0 h-96 w-96 rounded-full bg-blue-700/20 blur-3xl" />
+    <section id="programmes" className="landing-viewport-section relative overflow-hidden bg-white py-12 text-slate-950 lg:py-6 xl:py-8">
+      <div className="absolute -left-24 top-1/3 h-80 w-80 rounded-full bg-cyan-200/25 blur-3xl" />
+      <div className="absolute -right-24 top-0 h-96 w-96 rounded-full bg-blue-200/30 blur-3xl" />
       <div className="landing-section-frame container relative mx-auto px-4 sm:px-6">
         <SectionHeading
           eyebrow="Six foundation pathways"
           title="A programme for every school’s academic ambition"
           description="Move from essential concept building to advanced competition readiness—or configure a school-specific pathway."
-          light
         />
 
         <div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-[0.38fr_1fr] xl:gap-6">
-          <div className="relative rounded-[1.75rem] border border-white/10 bg-white/[0.045] p-3 backdrop-blur-sm">
+          <div className="relative rounded-[1.75rem] border border-slate-200 bg-slate-50/80 p-3 shadow-sm backdrop-blur-sm">
             <div className="absolute bottom-8 left-[2.05rem] top-8 w-px bg-gradient-to-b from-emerald-400 via-blue-500 to-fuchsia-500 opacity-50" />
             <div className="relative grid grid-cols-2 gap-2 lg:grid-cols-1">
               {programmes.map((programme, index) => {
@@ -661,15 +659,15 @@ export const FoundationProgrammeExplorer = ({ onOpenProgramme }: ProgrammeExplor
                     className={`group relative flex min-h-[4.25rem] items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
                       selected
                         ? 'border-white/25 bg-white text-slate-950 shadow-xl'
-                        : 'border-transparent bg-slate-900/40 text-white hover:border-white/15 hover:bg-white/10'
+                        : 'border-transparent bg-white text-slate-700 hover:border-blue-200 hover:bg-blue-50'
                     }`}
                   >
-                    <span className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-black ${selected ? `${programme.accent} text-white` : 'border border-white/20 bg-slate-950 text-slate-300'}`}>
+                    <span className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-black ${selected ? `${programme.accent} text-white` : 'border border-blue-100 bg-white text-[#0b2b5d]'}`}>
                       {String(index + 1).padStart(2, '0')}
                     </span>
                     <span>
                       <span className="block text-sm font-extrabold leading-tight xl:text-base">{programme.name}</span>
-                      <span className={`mt-1 block text-[0.68rem] font-semibold leading-4 ${selected ? 'text-slate-500' : 'text-slate-400'}`}>{programme.shortName}</span>
+                      <span className={`mt-1 block text-[0.68rem] font-semibold leading-4 ${selected ? 'text-slate-500' : 'text-slate-500'}`}>{programme.shortName}</span>
                     </span>
                   </button>
                 );
@@ -983,18 +981,17 @@ export const ProductProofShowcase = () => {
   const productIcons = [Presentation, BarChart3, ClipboardCheck, BookOpen];
 
   return (
-    <section id="experience" className="landing-cinematic-section landing-viewport-section relative overflow-hidden bg-[#071528] py-10 text-white lg:py-4 xl:py-6">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_82%_18%,rgba(37,99,235,.26),transparent_32%),radial-gradient(circle_at_8%_80%,rgba(6,182,212,.16),transparent_30%)]" />
-      <div className="pointer-events-none absolute inset-0 opacity-[0.06] [background-image:linear-gradient(rgba(255,255,255,.5)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.5)_1px,transparent_1px)] [background-size:64px_64px]" />
+    <section id="experience" className="landing-cinematic-section landing-viewport-section relative overflow-hidden bg-white py-10 text-slate-950 lg:py-4 xl:py-6">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_82%_18%,rgba(37,99,235,.10),transparent_32%),radial-gradient(circle_at_8%_80%,rgba(6,182,212,.09),transparent_30%)]" />
+      <div className="pointer-events-none absolute inset-0 opacity-[0.18] [background-image:linear-gradient(rgba(37,99,235,.10)_1px,transparent_1px),linear-gradient(90deg,rgba(37,99,235,.10)_1px,transparent_1px)] [background-size:64px_64px] [mask-image:linear-gradient(to_bottom,black,transparent_88%)]" />
       <div className="landing-section-frame container relative mx-auto px-4 sm:px-6">
         <SectionHeading
           eyebrow="The operating system behind academic improvement"
           title="One journey. Four real product moments."
           description="Move from a live classroom experience to assessment evidence and the next academic action. Every stage is connected inside Spectropy."
-          light
         />
 
-        <div className="relative mx-auto max-w-7xl overflow-hidden rounded-[2.25rem] border border-white/10 bg-white/[0.035] p-2.5 shadow-[0_40px_120px_-45px_rgba(0,0,0,.95)] backdrop-blur sm:p-3">
+        <div className="relative mx-auto max-w-7xl overflow-hidden rounded-[2.25rem] border border-slate-200 bg-white p-2.5 shadow-[0_30px_90px_-45px_rgba(15,23,42,.35)] backdrop-blur sm:p-3">
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {proofProducts.map((product, index) => (
               <button
@@ -1004,17 +1001,17 @@ export const ProductProofShowcase = () => {
                 aria-pressed={active.id === product.id}
                 className={`group relative overflow-hidden rounded-2xl border px-3 py-3 text-left transition-all duration-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
                   active.id === product.id
-                    ? 'border-cyan-300/45 bg-gradient-to-r from-blue-600/35 to-cyan-400/10 text-white shadow-[0_20px_50px_-25px_rgba(34,211,238,.8)]'
-                    : 'border-white/10 bg-white/[0.045] text-white hover:-translate-y-0.5 hover:border-white/25 hover:bg-white/[0.075]'
+                    ? 'border-[#0b2b5d] bg-[#0b2b5d] text-white shadow-[0_20px_50px_-25px_rgba(11,43,93,.65)]'
+                    : 'border-slate-200 bg-white text-slate-700 hover:-translate-y-0.5 hover:border-blue-200 hover:bg-blue-50'
                 }`}
               >
                 <div className="flex items-center gap-3">
                   {(() => {
                     const ProductIcon = productIcons[index] ?? Sparkles;
-                    return <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors ${active.id === product.id ? 'border-cyan-300 bg-cyan-300 text-blue-950' : 'border-white/15 bg-white/5 text-slate-400 group-hover:text-white'}`}><ProductIcon className="h-4 w-4" aria-hidden="true" /></div>;
+                    return <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors ${active.id === product.id ? 'border-cyan-300 bg-cyan-300 text-blue-950' : 'border-blue-100 bg-blue-50 text-slate-500 group-hover:text-[#0b2b5d]'}`}><ProductIcon className="h-4 w-4" aria-hidden="true" /></div>;
                   })()}
                   <div className="min-w-0">
-                    <div className={`text-[10px] font-bold uppercase tracking-[0.18em] ${active.id === product.id ? 'text-cyan-200' : 'text-slate-500 group-hover:text-slate-300'}`}>{product.eyebrow}</div>
+                    <div className={`text-[10px] font-bold uppercase tracking-[0.18em] ${active.id === product.id ? 'text-cyan-200' : 'text-slate-500 group-hover:text-[#0b2b5d]'}`}>{product.eyebrow}</div>
                     <div className="mt-1 truncate text-sm font-extrabold xl:text-base">{product.title}</div>
                   </div>
                 </div>
@@ -1023,7 +1020,7 @@ export const ProductProofShowcase = () => {
             ))}
           </div>
 
-          <div className="mt-2.5 grid overflow-hidden rounded-[1.75rem] border border-cyan-200/20 bg-white/[0.07] shadow-[0_40px_100px_-35px_rgba(34,211,238,.28)] backdrop-blur lg:h-[clamp(25rem,48vh,30rem)] lg:grid-cols-[0.72fr_1.28fr]">
+          <div className="mt-2.5 grid overflow-hidden rounded-[1.75rem] border border-[#0b2b5d]/20 bg-[linear-gradient(135deg,#071b3b_0%,#0b2b5d_100%)] shadow-[0_34px_90px_-38px_rgba(11,43,93,.48)] backdrop-blur lg:h-[clamp(25rem,48vh,30rem)] lg:grid-cols-[0.72fr_1.28fr]">
             <div className="relative flex min-h-[20rem] flex-col justify-between overflow-hidden border-b border-white/10 p-6 lg:min-h-0 lg:border-b-0 lg:border-r xl:p-8">
               <div className="pointer-events-none absolute -left-20 -top-20 h-56 w-56 rounded-full bg-blue-500/20 blur-3xl" />
               <AnimatePresence mode="wait">
@@ -1073,7 +1070,7 @@ export const ProductProofShowcase = () => {
 };
 
 export const SchoolImpactStrip = () => (
-  <section className="border-y border-blue-100 bg-blue-50 py-8">
+  <section className="border-y border-blue-100 bg-white py-8">
     <div className="container mx-auto grid gap-4 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
       {[
         [GraduationCap, 'Academic consistency'],

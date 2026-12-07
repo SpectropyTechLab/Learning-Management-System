@@ -258,7 +258,7 @@ const FutureFoundationEcosystem = () => {
   const [activeId, setActiveId] = useState<PillarId>('foundation');
 
   return (
-    <section className="landing-cinematic-section landing-viewport-section relative w-full overflow-hidden bg-[linear-gradient(180deg,#f8fbff_0%,#ffffff_45%,#f3f7ff_100%)] px-4 py-12 sm:px-6 lg:py-4 xl:py-5">
+    <section className="landing-cinematic-section landing-viewport-section relative w-full overflow-hidden bg-white px-4 py-12 sm:px-6 lg:py-4 xl:py-5">
       <div className="pointer-events-none absolute left-1/2 top-1/2 h-[32rem] w-[32rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-blue-100/45 blur-3xl" />
       <div className="landing-section-frame relative mx-auto w-full max-w-7xl">
       <div className="relative mb-7 text-center lg:mb-3 xl:mb-4">
