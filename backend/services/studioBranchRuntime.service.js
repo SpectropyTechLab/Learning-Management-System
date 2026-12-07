@@ -58,11 +58,11 @@ const screensFrom = (release) => Array.isArray(release?.manifest_json?.screens)
 const findScreen = (release, screenId) => screensFrom(release)
   .find((screen) => Number(screen.screen_id) === Number(screenId));
 
-const loadRelease = async (db, releaseId, clientId, { lock = false } = {}) => {
+const loadRelease = async (db, releaseId, { lock = false } = {}) => {
   const result = await db.query(
     `SELECT id, client_id, session_id, release_number, manifest_json, published_at
-     FROM session_releases WHERE id = $1 AND client_id = $2${lock ? ' FOR SHARE' : ''}`,
-    [releaseId, clientId],
+     FROM session_releases WHERE id = $1${lock ? ' FOR SHARE' : ''}`,
+    [releaseId],
   );
   const release = result.rows[0];
   if (!release) fail('Published Session release not found', 404, 'RELEASE_NOT_FOUND');
@@ -117,7 +117,7 @@ const assertActiveRun = (run) => {
 };
 
 const assertRunReleaseAccess = async (db, run, user) => {
-  const release = await loadRelease(db, Number(run.release_id), Number(user.client_id));
+  const release = await loadRelease(db, Number(run.release_id));
   await assertTeacherReleaseAccess(db, release, user);
   return release;
 };
@@ -204,7 +204,7 @@ export const createBranchRun = async ({ releaseId: rawReleaseId, sessionId: rawS
   const releaseId = parseId(rawReleaseId, 'Release ID');
   const sessionId = parseId(rawSessionId, 'Session ID');
   const screenId = parseId(rawScreenId, 'Screen ID');
-  const release = await loadRelease(db, releaseId, Number(user.client_id));
+  const release = await loadRelease(db, releaseId);
   await assertTeacherReleaseAccess(db, release, user);
   if (Number(release.session_id) !== sessionId) {
     fail('Session is not part of the requested release', 409, 'RELEASE_SESSION_MISMATCH');
@@ -234,7 +234,7 @@ export const enterBranch = async ({ runId: rawRunId, branchId, branchKey, origin
     if (depth > maxDepth()) {
       fail(`Maximum branch navigation depth is ${maxDepth()}`, 409, 'BRANCH_DEPTH_LIMIT_REACHED');
     }
-    const release = await loadRelease(db, Number(run.release_id), Number(user.client_id), { lock: true });
+    const release = await loadRelease(db, Number(run.release_id), { lock: true });
     await assertTeacherReleaseAccess(db, release, user);
     const source = findScreen(release, Number(run.current_screen_id));
     if (!source) fail('Current Screen is not part of the run release', 409, 'RUN_SCREEN_NOT_IN_RELEASE');
