@@ -1,14 +1,16 @@
-# Programme e-book uploads
+# Programme SCORM course viewers
 
-Place the approved PDF files in the matching folders using these exact names:
+The programme detail shelves open extracted SCORM course viewers from these paths:
 
-- `spark/Spark_Concept_Book.pdf`
-- `spark/Spark_Workbook.pdf`
-- `catalyst/Catalyst_Concept_Book.pdf`
-- `catalyst/Catalyst_Workbook.pdf`
-- `future-foundation/Future_Foundation_Concept_Book.pdf`
-- `future-foundation/Future_Foundation_Workbook.pdf`
-- `maestro/Maestro_Concept_Book.pdf`
-- `maestro/Maestro_Workbook.pdf`
+- `spark/concept/index.html`
+- `spark/workbook/index.html`
+- `catalyst/concept/index.html`
+- `catalyst/workbook/index.html`
+- `future-foundation/concept/index.html`
+- `future-foundation/workbook/index.html`
+- `maestro/concept/index.html`
+- `maestro/workbook/index.html`
 
-The landing page opens these files in a new browser tab. E-books are intentionally not configured for Pioneer or Techno-Customized.
+Each folder must contain the extracted contents of its corresponding SCORM package, with all referenced assets and scripts kept in their original relative locations. Only Concept Book and Student Workbook are shown for these four programmes. Pioneer and Techno-Customized do not have programme material cards.
+
+Upload the original ZIP packages to `frontend/landing-source/programme-ebooks/` (outside the public web directory). Once the ZIPs are available, inspect each manifest and extract its files into the matching viewer folder above. The card opens the SCORM launch page; it does not link to or download the ZIP.
