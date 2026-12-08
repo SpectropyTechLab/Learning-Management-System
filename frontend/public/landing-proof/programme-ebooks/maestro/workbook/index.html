@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#071629">
+  <title>Chemistry – Atomic Structure Workbook</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark">C</div>
+      <div>
+        <strong>Chemistry – Atomic Structure Workbook</strong>
+        <span>SCORM 1.2 Offline Flipbook</span>
+      </div>
+    </div>
+    <div class="progress-wrap" aria-label="Course progress">
+      <div class="progress-track"><div id="progressBar"></div></div>
+      <span id="progressText">0%</span>
+    </div>
+  </header>
+
+  <main id="app">
+    <section class="stage" aria-live="polite">
+      <button class="nav nav-left" id="prevBtn" aria-label="Previous page">&#10094;</button>
+
+      <div id="book" class="book two-page" role="document" aria-label="Atomic Structure flipbook">
+        <div id="leftPage" class="page-pane left blank">
+          <div class="page-content">
+            <img id="leftImage" class="page-image" alt="">
+            <div id="leftNumber" class="page-number"></div>
+          </div>
+        </div>
+
+        <div class="gutter" aria-hidden="true"></div>
+
+        <div id="rightPage" class="page-pane right blank">
+          <div class="page-content">
+            <img id="rightImage" class="page-image" alt="">
+            <div id="rightNumber" class="page-number"></div>
+          </div>
+        </div>
+
+        <div id="flipper" class="flipper" aria-hidden="true">
+          <div class="flip-face flip-front">
+            <div class="page-content">
+              <img id="flipFrontImage" class="page-image" alt="">
+            </div>
+          </div>
+          <div class="flip-face flip-back">
+            <div class="page-content">
+              <img id="flipBackImage" class="page-image" alt="">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button class="nav nav-right" id="nextBtn" aria-label="Next page">&#10095;</button>
+    </section>
+  </main>
+
+  <footer class="toolbar">
+    <button id="firstBtn" title="First page">&#8676;</button>
+    <button id="prevBottomBtn" title="Previous page">&#8592;</button>
+    <label class="page-control">Page <input id="pageInput" type="number" min="1" max="5" value="1"> <span>/ 5</span></label>
+    <button id="nextBottomBtn" title="Next page">&#8594;</button>
+    <button id="lastBtn" title="Last page">&#8677;</button>
+    <span class="divider"></span>
+    <button id="viewBtn" title="Toggle one-page / two-page view">2 Pages</button>
+    <button id="zoomOutBtn" title="Zoom out">&#8722;</button>
+    <span id="zoomText">100%</span>
+    <button id="zoomInBtn" title="Zoom in">&#43;</button>
+    <button id="fitBtn" title="Fit page">Fit</button>
+    <button id="fullscreenBtn" title="Fullscreen">&#9974;</button>
+    <button id="helpBtn" title="Keyboard help">?</button>
+  </footer>
+
+  <dialog id="helpDialog">
+    <h2>Flipbook controls</h2>
+    <p>Use the arrow buttons or <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> keys to change pages. Use <kbd>Home</kbd>/<kbd>End</kbd> for first/last page and <kbd>+</kbd>/<kbd>-</kbd> to zoom. Your page, view preference, and progress are saved automatically.</p>
+    <button id="closeHelpBtn">Close</button>
+  </dialog>
+
+  <script src="js/scorm.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
