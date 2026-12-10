@@ -643,3 +643,344 @@ Hosted database latency varied substantially between measurement runs even thoug
 2. Verify reload restoration, token rotation, logout and multi-tab login/logout using representative non-production roles. The focused concurrency tests cover stale-response safety, but they do not replace a browser session lifecycle check.
 3. Perform the existing PWA online-install/offline-revisit checklist; BUNDLE-01 intentionally made no route-import change.
 4. A separate pre-existing route-composition issue was observed on the first cold request: routers mounted broadly at `/api` run authentication and permission middleware before confirming that the URL belongs to that router. This added the user, role-permission and user-permission queries before the dashboard query on the first diagnostic request. Warm caches reduced the endpoint to the intended single dashboard query. Correcting router scoping affects many API families and was outside this targeted approval; it requires a separate regression plan and approval.
+
+## Router middleware corrections and post-correction latency — 10 December 2026
+
+This section closes the separately approved `ROUTE-01` and safely applicable `ROUTE-02` work. Historical measurements above are retained as the baseline. No hosted data or schema was modified, no migration was created or executed, and no commit, push or deployment was performed.
+
+### A. Implementation results
+
+#### ROUTE-01 — completed
+
+The broadly mounted API routers now apply their existing middleware only to the route families they own:
+
+- Client Content: `/client`, `/admin/courses`
+- Curriculum: `/boards`, `/programs`, `/grades`, `/subjects`, `/chapters`, `/topics`, `/subtopics`
+- Question Bank: `/questions`, `/question-folders`, `/comprehension-passages`
+- Exams: `/exams`, `/blueprints`
+- Pack Builder: `/packs`, `/courses`
+- Teaching Sessions: `/teaching-sessions`
+
+Endpoint URLs, handlers, role checks, effective permission resolution, user overrides and entitlement middleware are unchanged. Question Bank and Exam entitlement guards no longer evaluate unrelated Pack, Teaching Session or Studio requests.
+
+#### ROUTE-02 — completed for all safely attributable routers
+
+The overlapping Release, Document, Taxonomy, Layout, Screen, Gap Bridge, Session Setup, Curriculum Import and SCORM routers no longer use unscoped router-wide access middleware. Every owned endpoint now carries its existing authentication, client-context and role/permission chain directly. Existing already-scoped Resource, Asset Catalog, PPTX, Branch Runtime and route-specific Workflow middleware was retained.
+
+No ROUTE-02 item was blocked. The implementation deliberately did not introduce a new routing architecture or change controller/business logic.
+
+#### Files modified
+
+- `backend/routes/clientContent.routes.js`
+- `backend/routes/curriculum.routes.js`
+- `backend/routes/questions.routes.js`
+- `backend/routes/exams.routes.js`
+- `backend/routes/packBuilder.routes.js`
+- `backend/routes/teachingSessions.routes.js`
+- `backend/routes/studioReleases.routes.js`
+- `backend/routes/studioDocuments.routes.js`
+- `backend/routes/studioTaxonomy.routes.js`
+- `backend/routes/studioLayouts.routes.js`
+- `backend/routes/studioScreens.routes.js`
+- `backend/routes/studioGapBridges.routes.js`
+- `backend/routes/studioSessions.routes.js`
+- `backend/routes/studioCurriculumImport.routes.js`
+- `backend/routes/studioScormRuntime.routes.js`
+- `backend/tests/router-middleware-scoping.test.js`
+- `performance-audit/CONSOLIDATED_PERFORMANCE_REVIEW.md`
+
+### B. Before-and-after comparison
+
+Measurements used the same authorized read-only client-17 dataset and the existing opt-in diagnostics.
+
+| Metric | Before | After | Improvement | Validation status |
+|---|---:|---:|---:|---|
+| Authentication executions | 7 | 1 | 6 fewer / 85.7% | Route-stack regression verified |
+| Client-context executions | 5 | 1 | 4 fewer / 80.0% | Route-stack regression verified |
+| Permission-loader executions | 4 | 0 | 4 unrelated executions removed | Route-stack regression verified |
+| Unrelated entitlement executions | 2 | 0 | 2 removed | Route-stack regression verified |
+| Cold database queries | 4 | 2 | 2 queries / 50% fewer | Diagnostic trace verified |
+| Warm database queries | 1 | 1 | Intentionally unchanged | Diagnostic trace verified |
+| Cold HTTP 200 duration | 6.744 s | 0.947 s | 5.797 s / 86.0% lower in these samples | Actual read-only measurement |
+| Warm HTTP 200 duration | 1.054–3.488 s | 0.434–0.502 s | Observed range shifted lower; no universal latency claim | Two actual samples |
+| HTTP 304 duration | 0.805–1.036 s | 0.518 s | 0.287–0.518 s lower than the historical range | Actual conditional request |
+
+The post-correction cold request contained exactly two database operations:
+
+- Required authentication user lookup: 495.149 ms.
+- Required published-Session summary query: 383.490 ms.
+
+It completed in 947.413 ms overall / 921.381 ms backend, with 878.639 ms database time, 7.033 ms pool wait and 35.709 ms backend-exclusive time. Warm requests contained only the summary query: 427.592–485.226 ms database time and 431.143–498.519 ms backend time. The 304 response contained the same summary query at 511.161 ms and returned a zero-byte body.
+
+These measurements confirm the application-code/query-count improvement. They do not guarantee identical production latency because the hosted driver/network path remains variable.
+
+### C. Validation results
+
+- 107 focused backend tests passed in one run across route scoping, authentication permissions, user overrides, Curriculum, Question Bank, Exams, Packs, Studio Documents, Layouts, Screens, Gap Bridges, Curriculum Import, SCORM, immutable releases and workflow/tenant isolation.
+- Six new router tests verify unrelated Studio and unknown paths are not intercepted, every affected route family remains protected, public Community content remains public, Studio routers contain only owned route layers, each Studio route has exactly one authentication middleware, and unknown Studio paths return 404.
+- Targeted backend lint passed for every modified route and the new regression test.
+- Missing-token behavior remains 401 on representative routes from every affected family.
+- Cross-tenant, direct school ownership, assigned/unassigned program and user-level permission override tests passed unchanged.
+- Existing module entitlement tests passed; entitlements remain attached to Question Bank and Exam routes only.
+- Token issuance/refresh implementation was not changed. Structural validation confirms the affected Studio routes evaluate authentication once rather than repeatedly; a live near-expiry cookie rotation remains a manual browser check.
+- No frontend files changed, so a new frontend production build was not required for this backend-only correction. The previously validated frontend/PWA build remains intact.
+
+### D. Remaining latency assessment
+
+The middleware defect is resolved. Pool acquisition is not a bottleneck: measured wait was 7.033 ms cold and 0.073–0.144 ms warm/conditional.
+
+The remaining dominant operation is the required summary query. Although it transfers only 23,955 bytes, PostgreSQL must still detoast and parse the large immutable manifests to obtain title and Screen count. The controlled plans remain:
+
+| Query form | PostgreSQL execution | Driver duration |
+|---|---:|---:|
+| Current scalar result with JSON extraction | 346.613 ms | 821.649 ms |
+| Same relational query without JSON extraction | 0.901 ms | 520.492 ms |
+
+This demonstrates two independent contributors: approximately 346 ms of server-side JSON processing in the measured plan and a substantial hosted driver/network component. The current warmed 0.434–0.502 second endpoint is reasonable for the MVP, but the JSON cost is sufficiently proven to justify the separately approved decision gate below if faster dashboard/304 behavior is desired.
+
+### E. Next implementation recommendation
+
+#### LAT-01 — recommend stored generated release summaries; separate approval required
+
+The simplest reliable design is two stored generated columns on `session_releases`:
+
+```sql
+summary_session_title text
+  GENERATED ALWAYS AS (manifest_json #>> '{session,title}') STORED,
+summary_screen_count integer
+  GENERATED ALWAYS AS (
+    CASE
+      WHEN jsonb_typeof(manifest_json -> 'screens') = 'array'
+        THEN jsonb_array_length(manifest_json -> 'screens')
+      ELSE 0
+    END
+  ) STORED
+```
+
+Recommended implementation, if separately approved:
+
+1. Add a new forward migration (for example `005_session_release_summaries.sql`) and update the canonical Studio schema.
+2. Deploy the schema before the application query change.
+3. Change only `listPublishedSessions` in `studioReleases.service.js` to select the generated columns instead of reading `manifest_json`.
+4. Retain the existing JavaScript fallback for null/empty legacy titles and zero Screen counts.
+5. Retain the manifest as the immutable source of truth for full release operations.
+
+Generated columns are preferred over explicitly populated fields because existing rows are derived automatically during the schema change, future publication inserts require no duplicate summary parameters, and the immutable manifest and summaries cannot diverge. The release mutation trigger remains intact; no UPDATE backfill or trigger disabling is required.
+
+Risks and deployment requirements:
+
+- Adding stored generated columns rewrites/validates the table and requires a database lock; migration duration and lock behavior must be rehearsed on a production-sized copy.
+- Application deployment must follow the migration. Rollback must restore the old query before dropping columns.
+- Validate null titles, missing/non-array Screens, current historical rows, new publication, immutable-trigger behavior, latest-release selection, tenant/program authorization and query plan/timing.
+- No new index is recommended.
+
+The measured structural target is removal of repeated JSON detoasting/parsing; the 0.901 ms control plan shows the opportunity but is not a promised production latency.
+
+#### LAT-02 — no pool or infrastructure change
+
+Remeasure after LAT-01 if it is approved. The current evidence does not support increasing the connection pool. Geographic/network or managed-database changes remain outside the MVP scope unless later measurements show an unacceptable floor after JSON processing is removed.
+
+#### HTTP-01 — retain Express ETag
+
+The 304 response is now approximately 0.518 seconds and still recomputes the same summary query. Retain the current Express behavior. If LAT-01 is approved, remeasure 200 and 304 afterward before considering any custom validator or version-tracking mechanism. No HTTP optimization is currently approved or recommended ahead of that result.
+
+### Essential remaining manual verification
+
+1. Exercise missing, invalid and expired tokens plus one near-expiry refresh-cookie rotation in a non-production browser and confirm one refresh result/header.
+2. Sign in as representative Client Admin, School Owner and Teacher users without unrelated Question Bank/Exam entitlements and confirm permitted Studio navigation.
+3. Confirm authorized and denied Question Bank/Exam routes still enforce their own feature and program entitlements.
+4. Confirm representative Curriculum, Pack and Teaching Session routes with real tenant/user permission overrides.
+
+## LAT-01 stored release summaries — repository implementation, 10 December 2026
+
+This section records only the separately approved LAT-01 implementation and disposable PostgreSQL 17 rehearsal. It does not reopen earlier audits. No hosted schema or data was changed, and no application was deployed, committed or pushed.
+
+### Implementation status
+
+LAT-01 is implemented in the repository and ready for migration review. The hosted migration and dependent application deployment remain deliberately unexecuted.
+
+- New forward migration: `supabase/migrations/20261210120000_studio_release_summaries.sql`.
+- Canonical schema updated: `backend/SPECTROPY_LMS_Schema_v1.1.2_Supabase_Complete.sql`.
+- Dashboard query updated: `backend/services/studioReleases.service.js`.
+- Focused release tests updated: `backend/tests/studio-releases.test.js`.
+- Two older authorization tests were adjusted only to locate the route-level middleware introduced by ROUTE-02; production authorization code was not changed.
+- Historical migrations were not edited. No new index, UPDATE backfill, trigger bypass or application-side summary generation was introduced.
+- The migration sets a transaction-local 10-second `lock_timeout`, so lock contention fails and rolls back instead of waiting indefinitely.
+
+The stored expressions are:
+
+```sql
+summary_session_title TEXT
+  GENERATED ALWAYS AS (manifest_json #>> '{session,title}') STORED
+```
+
+```sql
+summary_screen_count INTEGER
+  GENERATED ALWAYS AS (
+    CASE
+      WHEN jsonb_typeof(manifest_json -> 'screens') = 'array'
+        THEN jsonb_array_length(manifest_json -> 'screens')
+      ELSE 0
+    END
+  ) STORED
+```
+
+`listPublishedSessions` now reads these two columns and retains the existing JavaScript fallbacks: a null or empty title becomes `Session <id>`, and a null/zero count becomes `0`. Latest-release selection, ordering, tenant filtering, platform access, active School membership, assigned-program access, direct School ownership and cross-tenant exclusion are unchanged. Full release/player/material operations continue to read the immutable manifest.
+
+Future publication remains a single manifest insert. PostgreSQL derives the summaries; the publication transaction, approved-only requirement, revision/version evidence, return contract and immutable UPDATE/DELETE trigger remain unchanged.
+
+### Compatibility and read-only inspection
+
+Authorized read-only hosted inspection found:
+
+| Item | Observed value |
+|---|---:|
+| PostgreSQL version | 17.6 (`server_version_num` 170006) |
+| Historical releases | 55 |
+| `session_releases` total relation size | 28 MB |
+| Manifest column storage across rows | approximately 26 MB |
+| Largest historical Screen array | 112 Screens |
+| Missing Session objects/titles | 0 / 0 |
+| Empty titles | 0 |
+| Missing, null or non-array Screens | 0 / 0 / 0 |
+
+`jsonb_extract_path_text`, `jsonb_typeof` and `jsonb_array_length` are marked immutable by this PostgreSQL server, satisfying generated-column expression requirements. A read-only SQL fixture check also produced exact expected title/count results for missing, null and empty titles; missing, null, non-array and empty Screens; a normal two-Screen manifest; and a synthetic 1,000-Screen manifest.
+
+Existing rows are derived during `ADD COLUMN`; no DML backfill is required and the immutable-row trigger is neither disabled nor invoked through an UPDATE. The current 55-row dataset has no incompatible manifest shape. The defensive CASE and application fallback preserve behavior for future or synthetic legacy edge cases.
+
+### Validation results
+
+- All 377 backend tests passed after the implementation, including publication, full release retrieval, teacher access, latest-release selection, tenant/program isolation, workflow, route scoping and immutable-release coverage.
+- Focused release/route/authorization validation passed 45 of 45 tests.
+- Targeted backend lint passed.
+- `git diff --check` passed; only pre-existing line-ending notices were reported for two route files.
+- Static migration tests verify both stored expressions in the forward migration and canonical schema and reject an UPDATE backfill, new index or trigger disablement.
+- Publication tests verify the application insert does not send duplicate summary fields.
+
+The exact forward migration was also executed successfully in a newly created disposable database, `lat01_rehearsal_1796900626668`, inside the existing local Supabase PostgreSQL 17.6 Docker container. The target was confirmed local and empty before fixture creation. It contained 55 synthetic releases, a 29 MB release relation, approximately 28.9 MB of synthetic manifest values, the existing uniqueness/check/foreign-key constraints, four indexes and the immutable UPDATE/DELETE trigger. No hosted data was copied into it.
+
+The rehearsal validated all historical and synthetic edge cases with zero title/count mismatches and zero manifest-hash mismatches. Cases included missing/null/empty titles; missing/null/non-array/empty Screens; a 1,000-Screen manifest; and a future publication inserted without summary fields. PostgreSQL generated the future title and count automatically. The original immutability trigger still rejected UPDATE and DELETE, and the exact-revision unique constraint still rejected a duplicate release.
+
+### Query measurements
+
+The hosted read-only pre-migration baseline remains:
+
+| Query form | PostgreSQL execution | Driver duration |
+|---|---:|---:|
+| Current summary query with JSON extraction | 346.613 ms | 821.649 ms |
+| Relational control without JSON extraction | 0.901 ms | 520.492 ms |
+
+The isolated PostgreSQL 17.6 rehearsal produced the following warm server-side measurements over the same 55 synthetic releases:
+
+| Isolated query form | PostgreSQL execution | Shared buffer hits | Result volume |
+|---|---:|---:|---:|
+| JSON title/Screen extraction | 23.238–25.110 ms | 11,259 | 4,525 bytes |
+| Stored generated summaries | 0.127–0.145 ms | 8 | 4,525 bytes |
+
+Both queries returned exactly the same rows and scalar values; the bidirectional parity comparison found zero differences. Both plans used a sequential scan followed by the existing sort/unique operations. The material difference was removal of manifest detoasting/JSON evaluation: the measured shared-buffer work fell from 11,259 hits to 8. No temporary blocks were read or written by either plan.
+
+These are isolated local measurements, not hosted performance predictions. Hosted driver/network, backend and HTTP timings remain unmeasured until separately approved migration and deployment.
+
+### Migration, locking and storage risk
+
+- Adding stored generated columns requires an `ACCESS EXCLUSIVE` table lock and computes values for every existing row. PostgreSQL may rewrite the relation; requests touching `session_releases` can wait for the migration and the migration can wait behind existing transactions.
+- The current relation is small at 28 MB/55 rows, but manifests are TOAST-heavy. Allow at least one additional relation-sized allocation during rewrite plus WAL, backup and provider overhead; exact transient disk use must be observed during rehearsal rather than inferred from the 26 MB manifest total.
+- Long-running transactions increase lock-wait risk. Apply in a controlled maintenance window after checking active transactions and available storage.
+- No index is required because summaries are projected, not searched or sorted. Existing latest-release indexes remain unchanged.
+- With no blocker, the exact migration completed in 1,137.424 ms wall time: `ALTER TABLE` took 983.916 ms and commit took 51.882 ms. The table lock was therefore held for approximately the one-second transaction, subject to scheduling precision.
+- A verified `AccessShareLock` blocked the migration. With more than 10 seconds of contention remaining, PostgreSQL stopped it after 10,114.947 ms and the transaction left zero generated columns. A shorter blocker released after approximately 4.7 seconds and the migration then completed normally.
+- The synthetic relation was 30,138,368 bytes before and 30,130,176 bytes after (both 29 MB). Database size changed from 38,145,171 to 38,161,555 bytes. The PostgreSQL temporary-byte counter did not change, and the query plans used zero temporary blocks. The successful table rewrite generated 31,019,936 bytes of WAL. Peak filesystem allocation during the sub-second rewrite was not directly sampled.
+- Constraints remained 11, indexes remained 4, and one enabled immutable trigger remained after migration.
+
+### Exact deployment sequence
+
+1. Before hosted execution, take/confirm a recoverable database backup, verify at least one relation-sized allocation plus WAL headroom, inspect long-running transactions and select a low-traffic maintenance window.
+2. From the repository root, authenticate/link the Supabase CLI to the production project and run `supabase migration list --linked`. Stop if any migration other than `20261210120000` is unexpectedly pending.
+3. Run `supabase db push --linked --dry-run` and verify that `20261210120000_studio_release_summaries.sql` is the intended pending migration.
+4. Under separate explicit hosted-migration approval, run `supabase db push --linked`. Do not deploy the dependent backend first. If the project uses a pinned CLI wrapper, use that same wrapper for all three commands.
+5. Verify both columns report `is_generated = 'ALWAYS'` with the expected expressions; compare all historical title/count values to manifest-derived values and confirm the immutable trigger remains enabled.
+6. Run the generated-summary SELECT and `EXPLAIN (ANALYZE, BUFFERS)` plus representative authorization checks.
+7. Only after steps 4–6 succeed, deploy the application revision that reads the generated columns.
+8. Smoke-test platform and tenant roles, assigned/unassigned programs, direct School ownership, full release/player/material retrieval, publication, HTTP 200 and conditional HTTP 304.
+9. Record PostgreSQL execution, driver time, pool wait, backend time and overall HTTP time separately.
+
+The old application query remains compatible after step 3 because `manifest_json` is unchanged. This makes migration-before-application deployment safe without a per-request schema probe.
+
+### Exact rollback sequence
+
+1. If the application query fails, first deploy/restore the prior application query that extracts title/count from `manifest_json`.
+2. Verify dashboard, full-release and publication behavior with the prior query.
+3. Leave the unused generated columns in place unless there is a demonstrated database reason to remove them; they do not alter the API contract.
+4. If removal is required, schedule a separate lock-aware migration only after every application instance is back on the prior query:
+
+```sql
+ALTER TABLE public.session_releases
+  DROP COLUMN IF EXISTS summary_session_title,
+  DROP COLUMN IF EXISTS summary_screen_count;
+```
+
+Do not drop the columns before application rollback and do not modify `manifest_json` or disable the immutable trigger.
+
+This sequence was rehearsed locally: the prior query returned all 56 releases before and after the column drop; the dependent query failed with missing-column error `42703`; historical manifest hashes had zero differences; and reapplying the exact migration restored both summaries with zero mismatches.
+
+### Remaining manual actions and approval gate
+
+1. Obtain separate approval for the hosted Supabase migration.
+2. After successful hosted migration verification, obtain separate approval for application deployment.
+3. Collect final hosted LAT-01 and LAT-02 query/HTTP measurements; only then reassess 304 latency. Retain Express ETag behavior and the current pool configuration.
+
+### Hosted migration execution and final validation — 10 December 2026
+
+The separately approved hosted Supabase migration is complete. No application was deployed, committed or pushed, and no release row was updated or deleted.
+
+#### Safety gate and execution
+
+- Target: hosted Supabase PostgreSQL 17.6, database `postgres`.
+- Pre-migration state: 55 releases, 28,868,608-byte (`28 MB`) relation, zero long-running transactions, zero other active sessions, zero waiting/relation locks, one enabled immutable trigger and no summary columns.
+- Manifest fingerprint captured before migration: `16d76ec6d24dd88bf052234ae8030dcd`.
+- PostgreSQL archiver reported 28,937 successful archives, zero failed archives and no last failure. Provider backup/PITR policy itself is not exposed through SQL and was not inferred.
+- A general Supabase push was deliberately not used because migration history showed two unrelated older local files as pending. Only `20261210120000_studio_release_summaries.sql` was executed, and only version `20261210120000` was added to `supabase_migrations.schema_migrations`; the two older pending files were not applied.
+- The exact migration completed successfully in 3,585.396 ms. Its transaction-local 10-second lock timeout remained active.
+
+#### Hosted integrity and schema result
+
+- Both columns report `is_generated = 'ALWAYS'` with the approved expressions.
+- Historical title mismatches: 0. Historical Screen-count mismatches: 0.
+- Release count remained 55 and the post-migration manifest fingerprint remained `16d76ec6d24dd88bf052234ae8030dcd`.
+- Constraints remained 11, indexes remained 5, and the one immutable trigger remained enabled.
+- Relation size changed from 28,868,608 to 28,901,376 bytes (+32,768 bytes). Database size changed from 511,249,555 to 511,290,515 bytes (+40,960 bytes).
+- WAL advanced by 29,958,072 bytes across migration and immediate verification activity. The cumulative database temporary-byte counter also advanced during the measurement window, so it is not attributed solely to the migration. The final summary plans used zero temporary read/write blocks.
+- The prior JSON-extraction query and the new generated-column query returned exactly the same 48 rows and values. The JSON result volume remained 23,955 bytes in the direct comparison; the API contract/body remained 22,332 bytes.
+
+#### Final hosted query measurements
+
+The fresh pre-migration hosted plan and three post-migration hosted plans used the same authorization-safe client-17 query:
+
+| Metric | Pre-migration JSON extraction | Post-migration generated summaries |
+|---|---:|---:|
+| PostgreSQL execution | 269.968 ms | 0.883–0.896 ms |
+| Shared buffer hits | 11,141 | 195 |
+| Shared reads | 0 | 0 |
+| Temporary blocks read/written | 0 / 0 | 0 / 0 |
+| Returned dashboard rows | 48 | 48 |
+
+These are hosted PostgreSQL server-side measurements. They do not include driver/network or HTTP time.
+
+#### Published-Sessions API validation
+
+Because application deployment was explicitly prohibited, the updated backend was exercised through a transient localhost Express harness using the real performance middleware, real published-Sessions controller/service and migrated hosted database. A verified active Content Authorizer request context was injected; authentication time is therefore excluded and no diagnostic credential was sent to an external HTTP endpoint.
+
+| Response | Result |
+|---|---:|
+| First/cold HTTP 200 | 650.498 ms round trip; 621.137 ms backend; 611.816 ms database |
+| Warm HTTP 200 (four samples) | 59.646–83.091 ms round trip; 56.729–78.645 ms backend; 55.424–77.448 ms database |
+| HTTP 304 (three samples) | 55.237–64.078 ms round trip; 54.106–61.999 ms backend; 53.211–60.699 ms database |
+| Database queries per response | 1 |
+| HTTP 200 body | 22,332 bytes / 48 rows |
+| HTTP 304 body | 0 bytes |
+
+All measured functional responses were successful: five HTTP 200 responses returned the expected 48 published Sessions, and three raw conditional requests returned HTTP 304 with stable Express ETags and empty bodies. Invalid JWT-fixture attempts made while configuring the audit harness were excluded from results.
+
+#### LAT-01 closure
+
+LAT-01 is **closed**. The hosted schema is migrated, migration history is recorded, generated summaries are correct, historical manifests and release invariants are unchanged, the new query is materially faster in the measured hosted plan, and the published-Sessions controller/service succeeds against the migrated database. The updated application code has not been deployed; deployment remains a separate explicitly approved action and must use the already documented migration-before-application order.

@@ -103,6 +103,24 @@ export const listStudioGapBridges = async (screenId: number) =>
     await api.get(`/studio/screens/${screenId}/gap-bridges`),
   );
 
+const pendingSessionGapBridges = new Map<number, Promise<{
+  source_session_revision_no: number;
+  bridges_by_source: Record<number, StudioGapBridge[]>;
+}>>();
+
+export const listStudioSessionGapBridges = (sessionId: number) => {
+  const existing = pendingSessionGapBridges.get(sessionId);
+  if (existing) return existing;
+  const pending = api.get(`/studio/sessions/${sessionId}/gap-bridges`)
+    .then((response) => unwrap<{
+      source_session_revision_no: number;
+      bridges_by_source: Record<number, StudioGapBridge[]>;
+    }>(response))
+    .finally(() => pendingSessionGapBridges.delete(sessionId));
+  pendingSessionGapBridges.set(sessionId, pending);
+  return pending;
+};
+
 export const searchStudioGapBridgeTargets = async (
   sourceSessionId: number,
   options: StudioGapBridgeTargetFilters & { cursor?: string | null; limit?: number } = {},

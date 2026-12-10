@@ -1,3 +1,5 @@
+import type { StudioResourceType, StudioResourceVersion } from './api/studioResourcesApi';
+
 export interface StudioElement {
   id: string;
   slotId: string | null;
@@ -8,6 +10,9 @@ export interface StudioElement {
     resource_id: number;
     resource_version_id: number;
     usage: Record<string, unknown>;
+    name?: string | null;
+    resource_type?: StudioResourceType | null;
+    version?: StudioResourceVersion;
   };
   zoom?: StudioZoomLink;
 }
@@ -83,6 +88,8 @@ export interface StudioScreen {
   branches: unknown[];
   screen_kind?: 'main' | 'gap_bridge_child';
   parent_screen_id?: number | null;
+  element_count?: number;
+  detail_loaded?: boolean;
 }
 
 export interface StudioScreenList {

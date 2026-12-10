@@ -242,6 +242,61 @@ export const listGapBridges = async ({ screenId: rawScreenId, user, db = { query
   return { source_session_revision_no: Number(source.session_revision_no), bridges };
 };
 
+export const listSessionGapBridges = async ({ sessionId: rawSessionId, user, db = { query: dbQuery } }) => {
+  assertAuthor(user);
+  const sessionId = parseId(rawSessionId, 'Session ID');
+  const sessionResult = await db.query(
+    'SELECT id, client_id, revision_no FROM sessions WHERE id = $1',
+    [sessionId],
+  );
+  const session = sessionResult.rows[0];
+  if (!session) throw new AppError('Source Session not found', 404);
+  assertTenantAccess(session.client_id, user);
+  const screensResult = await db.query(
+    `SELECT id FROM screens
+     WHERE session_id = $1 AND screen_kind = 'main'
+     ORDER BY display_order, screen_number, id`,
+    [sessionId],
+  );
+  const bridgesBySource = Object.fromEntries(
+    screensResult.rows.map((screen) => [Number(screen.id), []]),
+  );
+  const result = await db.query(
+    `SELECT gb.*, child.title AS child_title, external.title AS external_session_title
+     FROM gap_bridges gb
+     LEFT JOIN screens child ON child.id = gb.child_screen_id
+     LEFT JOIN sessions external ON external.id = gb.external_session_id
+     WHERE gb.source_session_id = $1
+     ORDER BY gb.source_screen_id, gb.display_order, gb.id`,
+    [sessionId],
+  );
+  const source = { session_id: Number(session.id), client_id: session.client_id };
+  for (const row of result.rows) {
+    let target = null;
+    if (row.target_kind === 'external') {
+      try {
+        target = {
+          ...(await loadLatestPublishedTarget(db, {
+            externalSessionId: row.external_session_id,
+            externalScreenId: row.external_screen_id,
+            source,
+          })),
+          available: true,
+        };
+      } catch (error) {
+        if (!['GAP_BRIDGE_TARGET_NOT_FOUND', 'TARGET_NOT_IN_LATEST_RELEASE'].includes(error.code)) throw error;
+      }
+    }
+    const screenId = Number(row.source_screen_id);
+    if (!bridgesBySource[screenId]) bridgesBySource[screenId] = [];
+    bridgesBySource[screenId].push(bridgeView(row, target));
+  }
+  return {
+    source_session_revision_no: Number(session.revision_no),
+    bridges_by_source: bridgesBySource,
+  };
+};
+
 export const createExternalGapBridge = async ({ screenId: rawScreenId, body = {}, user, getDbClient }) => {
   assertAuthor(user);
   const screenId = parseId(rawScreenId, 'Screen ID');

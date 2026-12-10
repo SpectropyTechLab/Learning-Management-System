@@ -11,7 +11,7 @@ import { authenticateToken, attachClientContext, checkPermission, loadPermission
 
 const router = Router();
 
-router.use(authenticateToken);
+router.use(['/client', '/admin/courses'], authenticateToken);
 
 router.get(
   '/client/licensed-packs',

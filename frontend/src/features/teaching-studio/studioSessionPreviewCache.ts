@@ -13,7 +13,19 @@ const previewPreferenceCache = new Map<number, number | null>();
 const resourceUrlCache = new Map<number, { url: string; createdAt: number }>();
 const preparationCache = new Map<number, Promise<void>>();
 const PREPARATION_CONCURRENCY = 3;
-const NON_PREFETCH_RESOURCE_TYPES = new Set(['scorm', 'document']);
+const NON_PREFETCH_RESOURCE_TYPES = new Set([
+  'audio',
+  'video',
+  'animation',
+  'model_3d',
+  'simulation',
+  'html',
+  'zip',
+  'scorm',
+  'document',
+  'presentation',
+  'external_link',
+]);
 
 export const cacheSessionPreview = (
   sessionId: number,
@@ -143,9 +155,9 @@ export const prepareSessionPreviewResources = async (
 ) => {
   const screens = [...release.manifest.screens].sort((left, right) => left.display_order - right.display_order);
   const preferredIndex = Math.max(0, screens.findIndex((screen) => screen.screen_id === preferredScreenId));
-  // Keep network and decoding work bounded: the current screen is useful now,
-  // and its immediate neighbours are the only likely next navigation targets.
-  const screensToPrepare = screens.filter((_, index) => Math.abs(index - preferredIndex) <= 1);
+  // The active screen initializes its own visible resources. Only lightweight
+  // assets on the immediate next screen are prepared speculatively.
+  const screensToPrepare = screens.filter((_, index) => index === preferredIndex + 1);
   const mappings = new Map<number, PublishedResourceMapping>();
   screensToPrepare.forEach((screen) => screen.elements.forEach((element) => {
     const mapping = element.resource_mapping;

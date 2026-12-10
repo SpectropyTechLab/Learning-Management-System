@@ -32,6 +32,7 @@ const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 
 router.use(
+  ['/questions', '/question-folders', '/comprehension-passages'],
   authenticateToken,
   requireRole(['super_admin', 'content_authorizer', 'client_admin', 'school_owner', 'teacher']),
   attachClientContext,

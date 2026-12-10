@@ -645,12 +645,8 @@ export const listPublishedSessions = async ({ user }) => {
        SELECT DISTINCT ON (sr.session_id)
               sr.id, sr.client_id, sr.session_id, sr.release_number,
               sr.published_at,
-              sr.manifest_json #>> '{session,title}' AS session_title,
-              CASE
-                WHEN jsonb_typeof(sr.manifest_json -> 'screens') = 'array'
-                  THEN jsonb_array_length(sr.manifest_json -> 'screens')
-                ELSE 0
-              END AS screen_count
+              sr.summary_session_title AS session_title,
+              sr.summary_screen_count AS screen_count
        FROM session_releases sr
        WHERE ($1::int IS NULL OR sr.client_id = $1)
        ORDER BY sr.session_id, sr.release_number DESC

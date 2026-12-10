@@ -92,6 +92,14 @@ test('Screen navigation is a PowerPoint-style thumbnail rail with pointer reorde
   assert.doesNotMatch(editor, /studio-context-secondary/);
 });
 
+test('Screen navigation uses lightweight element counts and keeps the active summary synchronized', () => {
+  const editor = readFrontend('TeachingStudioPage.tsx');
+  assert.match(editor, /screen\.element_count \?\? screen\.elements\.length/);
+  assert.match(editor, /const activeScreenElementCount = selectedScreen\?\.elements\.length \?\? null/);
+  assert.match(editor, /screen\.element_count === activeScreenElementCount/);
+  assert.match(editor, /\{ \.\.\.candidate, element_count: activeScreenElementCount \}/);
+});
+
 test('Screen navigation remains permanent while selected objects activate contextual ribbon without forcing an inspector', () => {
   const editor = readFrontend('TeachingStudioPage.tsx');
   const ribbon = readFrontend('components/StudioAdaptiveRibbon.tsx');
@@ -485,7 +493,7 @@ test('Session Preview renders uncropped images with the same full-frame fit as t
   assert.match(player, /className="h-full w-full object-fill"/);
 });
 
-test('Session Preview prepares prioritized resources in the background and keeps adjacent Screens mounted', () => {
+test('Session Preview prepares only lightweight next-Screen resources after the current Screen is usable', () => {
   const editor = readFrontend('TeachingStudioPage.tsx');
   const player = readFrontend('StudioSessionPlayerPage.tsx');
   const preparation = readFrontend('studioSessionPreviewCache.ts');
@@ -512,7 +520,11 @@ test('Session Preview prepares prioritized resources in the background and keeps
   assert.match(player, /getPreferredSessionPreviewScreen\(sessionId\)/);
   assert.match(player, /Preparing presentation/);
   assert.doesNotMatch(player, /window\.setTimeout\(resolve, 1_500\)/);
-  assert.match(preparation, /Math\.abs\(index - preferredIndex\) <= 1/);
+  assert.match(preparation, /index === preferredIndex \+ 1/);
+  assert.match(preparation, /'model_3d'/);
+  assert.match(preparation, /'video'/);
+  assert.match(player, /usableScreenId !== screenId/);
+  assert.match(player, /if \(!active\) return <div data-resource-placeholder/);
   assert.doesNotMatch(player, /Preparing current screen/);
   assert.doesNotMatch(player, /readyPreviewScreenIds/);
   assert.match(player, /data-resource-placeholder/);

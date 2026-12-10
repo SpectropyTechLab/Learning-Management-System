@@ -33,7 +33,8 @@ test('Day 9 exposes separate Studio session create and selection APIs', () => {
 });
 
 test('Studio session routes deny a direct teacher request even if a sidebar link is fabricated', () => {
-  const roleLayer = sessionRouter.stack[2];
+  const protectedRoute = sessionRouter.stack.find((layer) => layer.route);
+  const roleLayer = protectedRoute.route.stack[2];
   const response = {
     statusCode: 200,
     body: null,
