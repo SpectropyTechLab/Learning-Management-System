@@ -28,6 +28,26 @@ test('Day 6 migration makes releases append-only and unique per Session revision
   assert.match(migration, /authorization_id BIGINT NOT NULL/);
 });
 
+test('LAT-01 migration stores immutable release summaries without a row backfill or index', () => {
+  const migration = readFileSync(
+    new URL('../../supabase/migrations/20261210120000_studio_release_summaries.sql', import.meta.url),
+    'utf8'
+  );
+  const canonicalSchema = readFileSync(
+    new URL('../SPECTROPY_LMS_Schema_v1.1.2_Supabase_Complete.sql', import.meta.url),
+    'utf8'
+  );
+
+  for (const sql of [migration, canonicalSchema]) {
+    assert.match(sql, /summary_session_title\s+TEXT\s+GENERATED ALWAYS AS\s*\(manifest_json #>> '\{session,title\}'\) STORED/i);
+    assert.match(sql, /summary_screen_count\s+INTEGER\s+GENERATED ALWAYS AS\s*\(\s*CASE\s+WHEN jsonb_typeof\(manifest_json -> 'screens'\) = 'array'\s+THEN jsonb_array_length\(manifest_json -> 'screens'\)\s+ELSE 0\s+END\s*\) STORED/i);
+  }
+  assert.match(migration, /SET LOCAL lock_timeout = '10s'/i);
+  assert.doesNotMatch(migration, /UPDATE\s+public\.session_releases/i);
+  assert.doesNotMatch(migration, /CREATE\s+(?:UNIQUE\s+)?INDEX/i);
+  assert.doesNotMatch(migration, /DISABLE\s+TRIGGER/i);
+});
+
 test('publishing pins exact authorized document, screen, layout and Resource revisions', async (t) => {
   const originalConnect = pool.connect;
   const calls = [];
@@ -186,6 +206,9 @@ test('publishing pins exact authorized document, screen, layout and Resource rev
   assert.equal(insertedManifest.screens[0].revision_no, 4);
   assert.equal(insertedManifest.screens[0].elements[0].resource_mapping.resource_version_id, 82);
   assert.equal(insertedManifest.screens[0].elements[0].resource_mapping.version_number, 2);
+  const releaseInsert = calls.find((sql) => sql.startsWith('insert into session_releases'));
+  assert.ok(releaseInsert);
+  assert.doesNotMatch(releaseInsert, /summary_session_title|summary_screen_count/);
   assert.ok(calls.includes('commit'));
 });
 
@@ -316,9 +339,9 @@ test('client admin lists the latest tenant releases and receives frozen Screen c
   pool.query = async (text, params) => {
     const sql = normalizeSql(text);
     assert.match(sql, /distinct on \(sr\.session_id\)/);
-    assert.match(sql, /manifest_json #>> '\{session,title\}' as session_title/);
-    assert.match(sql, /jsonb_array_length\(sr\.manifest_json -> 'screens'\)/);
-    assert.doesNotMatch(sql, /sr\.manifest_json, sr\.published_at/);
+    assert.match(sql, /sr\.summary_session_title as session_title/);
+    assert.match(sql, /sr\.summary_screen_count as screen_count/);
+    assert.doesNotMatch(sql, /sr\.manifest_json/);
     assert.deepEqual(params, [7]);
     return { rows: [{
       id: 101,

@@ -3032,6 +3032,16 @@ CREATE TABLE IF NOT EXISTS public.session_releases (
   session_id INTEGER NOT NULL REFERENCES public.sessions(id) ON DELETE RESTRICT,
   release_number INTEGER NOT NULL CHECK (release_number > 0),
   manifest_json JSONB NOT NULL,
+  summary_session_title TEXT
+    GENERATED ALWAYS AS (manifest_json #>> '{session,title}') STORED,
+  summary_screen_count INTEGER
+    GENERATED ALWAYS AS (
+      CASE
+        WHEN jsonb_typeof(manifest_json -> 'screens') = 'array'
+          THEN jsonb_array_length(manifest_json -> 'screens')
+        ELSE 0
+      END
+    ) STORED,
   approved_by INTEGER REFERENCES public.users(id) ON DELETE SET NULL,
   approved_at TIMESTAMPTZ,
   published_by INTEGER REFERENCES public.users(id) ON DELETE SET NULL,

@@ -16,7 +16,7 @@ import { authenticateToken, requireRole } from '../middleware/auth.js';
 
 const router = Router();
 
-router.use(authenticateToken);
+router.use(['/packs', '/courses'], authenticateToken);
 
 router.get('/packs', requireRole(['super_admin', 'content_authorizer']), listPacks);
 router.post('/packs', requireRole(['super_admin', 'content_authorizer']), createPack);

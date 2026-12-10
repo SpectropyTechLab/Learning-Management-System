@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 
 process.env.JWT_SECRET ||= 'studio-day8-test-secret-at-least-32-characters';
 process.env.SUPABASE_URL ||= 'http://127.0.0.1:54321';
@@ -29,6 +30,7 @@ test('Day 8 frontend integration route surface is stable', () => {
     'GET /studio/screens/discovery',
     'GET /studio/screens/:screenId/branches',
     'GET /studio/sessions/:sessionId/screens',
+    'GET /studio/sessions/:sessionId/screen-summaries',
     'PATCH /studio/sessions/:sessionId/screens/transitions',
     'GET /studio/screens/:screenId',
     'PATCH /studio/screens/:screenId',
@@ -41,6 +43,19 @@ test('Day 8 frontend integration route surface is stable', () => {
     'DELETE /studio/sections/:sectionId',
   ]);
   assert.ok(routes(branchRouter).includes('POST /studio/branch-runs/:runId/return'));
+});
+
+test('lightweight Screen summaries count elements in one aggregate query without hydrating details', () => {
+  const source = fs.readFileSync(new URL('../services/studioScreens.service.js', import.meta.url), 'utf8');
+  const start = source.indexOf('export const listSessionScreenSummaries');
+  const end = source.indexOf('export const updateSessionScreenTransitions', start);
+  const implementation = source.slice(start, end);
+  assert.ok(start > 0 && end > start);
+  assert.match(implementation, /COUNT\(se\.id\)::int AS element_count/i);
+  assert.match(implementation, /LEFT JOIN screen_elements se ON se\.screen_id = s\.id/i);
+  assert.match(implementation, /GROUP BY s\.id/i);
+  assert.doesNotMatch(implementation, /hydrateScreens|hydrateScreen\(/);
+  assert.match(implementation, /detail_loaded: false/);
 });
 
 test('Studio errors use the stable code and message envelope', () => {

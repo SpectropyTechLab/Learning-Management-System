@@ -61,19 +61,19 @@ const createTargetLayout = async (layout: Layout) => api.post('/studio/layouts',
   is_default: true,
 });
 
-export const ensureTargetStudioLayouts = async () => {
-  let rows = await listStudioLayouts();
-  const existingKeys = new Set(rows.map((row) => row.layout_key.toUpperCase()));
-  for (const layout of targetLayouts) {
-    if (!existingKeys.has(layout.id)) {
-      try {
-        await createTargetLayout(layout);
-      } catch {
-        // A concurrent author may have provisioned the same stable key.
-        // The final read below is the source of truth.
-      }
-    }
-  }
-  rows = await listStudioLayouts();
-  return rows;
+let targetLayoutsRequest: Promise<StudioLayoutSummary[]> | null = null;
+
+export const ensureTargetStudioLayouts = () => {
+  if (targetLayoutsRequest) return targetLayoutsRequest;
+  targetLayoutsRequest = (async () => {
+    const rows = await listStudioLayouts();
+    const existingKeys = new Set(rows.map((row) => row.layout_key.toUpperCase()));
+    const missing = targetLayouts.filter((layout) => !existingKeys.has(layout.id));
+    if (!missing.length) return rows;
+    await Promise.allSettled(missing.map(createTargetLayout));
+    return listStudioLayouts();
+  })().finally(() => {
+    targetLayoutsRequest = null;
+  });
+  return targetLayoutsRequest;
 };

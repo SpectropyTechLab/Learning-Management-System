@@ -10,6 +10,7 @@ const respond = (action) => async (req, res) => {
 };
 
 export const listSessionScreens = respond((req) => screens.listSessionScreens({ sessionId: req.params.sessionId, user: req.user }));
+export const listSessionScreenSummaries = respond((req) => screens.listSessionScreenSummaries({ sessionId: req.params.sessionId, user: req.user }));
 export const updateSessionScreenTransitions = respond((req) => screens.updateSessionScreenTransitions({ sessionId: req.params.sessionId, body: req.body, user: req.user }));
 export const getScreen = respond((req) => screens.getScreen({ screenId: req.params.screenId, user: req.user }));
 export const saveScreen = respond((req) => screens.saveScreen({ screenId: req.params.screenId, body: req.body, user: req.user }));

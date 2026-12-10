@@ -67,7 +67,7 @@ import {
   getStudioErrorDetails,
   getStudioErrorMessage,
   getStudioScreen,
-  listStudioScreens,
+  listStudioScreenSummaries,
   restoreStudioScreenTransitions,
   reorderStudioScreens,
   updateStudioScreen,
@@ -80,6 +80,7 @@ import StudioGapBridgeRibbonAdd from './components/StudioGapBridgeRibbonAdd';
 import {
   deleteStudioGapBridge,
   listStudioGapBridges,
+  listStudioSessionGapBridges,
   updateStudioGapBridge,
   type StudioGapBridge,
   type StudioGapBridgeExternalTarget,
@@ -518,6 +519,10 @@ export default function TeachingStudioPage() {
   const [loadingScreens, setLoadingScreens] = useState(false);
   const [screenListLoaded, setScreenListLoaded] = useState(false);
   const [loadingScreen, setLoadingScreen] = useState(Boolean(sessionId));
+  const [contentReadyScreenId, setContentReadyScreenId] = useState<number | null>(null);
+  const handleScreenContentReady = useCallback((screenId: number) => {
+    setContentReadyScreenId((current) => current === screenId ? current : screenId);
+  }, []);
   const [creating, setCreating] = useState(false);
   useEffect(() => {
     if (!selectedScreenId) {
@@ -1076,7 +1081,7 @@ export default function TeachingStudioPage() {
     setScreenListLoaded(false);
     setError(null);
     try {
-      const result = await listStudioScreens(sessionId);
+      const result = await listStudioScreenSummaries(sessionId);
       screenRevisionRef.current = new Map(
         result.screens.map((screen) => [screen.id, Number(screen.revision_no)]),
       );
@@ -1140,17 +1145,35 @@ export default function TeachingStudioPage() {
     let active = true;
     setLayoutsLoading(true);
     setLayouts([]);
-    Promise.all([ensureTargetStudioLayouts(), studioDocumentsApi.screenScripts(sessionId)])
-      .then(([layoutRows, scriptRows]) => {
+    ensureTargetStudioLayouts()
+      .then((layoutRows) => {
         if (!active) return;
         setLayouts(layoutRows);
-        setScripts(scriptRows);
       })
       .catch(() => {
         /* Individual editor panels show their empty state. */
       })
       .finally(() => {
         if (active) setLayoutsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [sessionId]);
+
+  useEffect(() => {
+    if (!sessionId) {
+      setScripts([]);
+      return;
+    }
+    let active = true;
+    setScripts([]);
+    void studioDocumentsApi.screenScripts(sessionId)
+      .then((scriptRows) => {
+        if (active) setScripts(scriptRows);
+      })
+      .catch(() => {
+        if (active) setScripts([]);
       });
     return () => {
       active = false;
@@ -1206,7 +1229,7 @@ export default function TeachingStudioPage() {
     const selectedScreenFromList = screenListRef.current.screens.find(
       (screen) => screen.id === selectedScreenId,
     );
-    if (selectedScreenFromList) {
+    if (selectedScreenFromList?.detail_loaded) {
       applySelectedScreen({
         ...selectedScreenFromList,
         revision_no: latestScreenRevision(selectedScreenFromList),
@@ -1222,7 +1245,16 @@ export default function TeachingStudioPage() {
       .then((screen) => {
         if (active) {
           rememberScreenRevision(screen);
+          setScreenList((current) => ({
+            ...current,
+            screens: current.screens.map((candidate) => candidate.id === screen.id
+              ? { ...screen, element_count: screen.elements.length, detail_loaded: true }
+              : candidate),
+          }));
           applySelectedScreen(screen);
+          void screenResourceCache.preloadScreen(screen).catch(() => {
+            /* Resource warming is opportunistic; the canvas can load normally. */
+          });
         }
       })
       .catch((requestError) => {
@@ -1240,6 +1272,7 @@ export default function TeachingStudioPage() {
   }, [
     latestScreenRevision,
     rememberScreenRevision,
+    screenResourceCache,
     screenListLoaded,
     screenRequestVersion,
     selectedScreenId,
@@ -1331,20 +1364,11 @@ export default function TeachingStudioPage() {
   useEffect(() => {
     if (!leftPanelOpen || !gapBridgeScreenIds) return;
     let active = true;
-    const screenIds = gapBridgeScreenIds.split(',').map(Number);
-    void Promise.all(
-      screenIds.map(async (screenId) => [screenId, await listStudioGapBridges(screenId)] as const),
-    ).then((results) => {
+    if (!sessionId) return;
+    void listStudioSessionGapBridges(sessionId).then((result) => {
       if (!active) return;
-      setGapBridgesBySource((current) => {
-        const next = { ...current };
-        for (const [screenId, result] of results) next[screenId] = result.bridges;
-        return next;
-      });
-      const latestRevision = Math.max(
-        screenListRef.current.session_revision_no,
-        ...results.map(([, result]) => result.source_session_revision_no),
-      );
+      setGapBridgesBySource(result.bridges_by_source);
+      const latestRevision = Math.max(screenListRef.current.session_revision_no, result.source_session_revision_no);
       updateGapBridgeSessionRevision(latestRevision);
     }).catch(() => {
       /* The selected Gap Bridge pane reports authoring errors. */
@@ -1352,7 +1376,7 @@ export default function TeachingStudioPage() {
     return () => {
       active = false;
     };
-  }, [gapBridgeScreenIds, leftPanelOpen, updateGapBridgeSessionRevision]);
+  }, [gapBridgeScreenIds, leftPanelOpen, sessionId, updateGapBridgeSessionRevision]);
 
   const selectedGapBridgeSourceId = selectedIsGapBridgeChild
     ? selectedParentScreenId
@@ -1475,6 +1499,15 @@ export default function TeachingStudioPage() {
 
   useEffect(() => {
     if (!selectedGapBridgeSourceId) return;
+    if (Object.prototype.hasOwnProperty.call(gapBridgesBySource, selectedGapBridgeSourceId)) {
+      if (selectedIsGapBridgeChild) {
+        const owner = (gapBridgesBySource[selectedGapBridgeSourceId] || []).find(
+          (bridge) => bridge.target_kind === 'child' && bridge.target.screen_id === selectedScreen?.id,
+        );
+        if (owner) setSelectedGapBridgeId(owner.id);
+      }
+      return;
+    }
     let active = true;
     void listStudioGapBridges(selectedGapBridgeSourceId)
       .then((result) => {
@@ -1497,6 +1530,7 @@ export default function TeachingStudioPage() {
     };
   }, [
     selectedGapBridgeSourceId,
+    gapBridgesBySource,
     selectedIsGapBridgeChild,
     selectedScreen?.id,
     updateGapBridgeMap,
@@ -1511,7 +1545,7 @@ export default function TeachingStudioPage() {
     try {
       const duplicated = await duplicateStudioScreen(selectedScreen.id);
       rememberScreenRevision(duplicated);
-      const refreshed = await listStudioScreens(sessionId);
+      const refreshed = await listStudioScreenSummaries(sessionId);
       refreshed.screens.forEach(rememberScreenRevision);
       setScreenList(refreshed);
       setSelectedElementId(null);
@@ -1964,19 +1998,61 @@ export default function TeachingStudioPage() {
   }, [layouts, selectedScreen?.layout_id]);
 
   const activeScreenId = selectedScreen?.id ?? null;
+  const activeScreenElementCount = selectedScreen?.elements.length ?? null;
 
   useEffect(() => {
-    if (activeScreenId === null) return;
-    const { next, previous } = studioScreensAround(screenList.screens, activeScreenId);
-    const adjacentScreens = [next, previous].filter((screen): screen is StudioScreen =>
-      Boolean(screen),
-    );
-    void Promise.allSettled(
-      adjacentScreens.map((screen) => screenResourceCache.preloadScreen(screen)),
-    ).catch(() => {
-      // A failed prefetch should never interrupt editing; normal screen loading can retry.
+    setContentReadyScreenId(null);
+  }, [activeScreenId]);
+
+  useEffect(() => {
+    if (activeScreenId === null || activeScreenElementCount === null) return;
+    setScreenList((current) => {
+      const screen = current.screens.find((candidate) => candidate.id === activeScreenId);
+      if (!screen || screen.element_count === activeScreenElementCount) return current;
+      return {
+        ...current,
+        screens: current.screens.map((candidate) => candidate.id === activeScreenId
+          ? { ...candidate, element_count: activeScreenElementCount }
+          : candidate),
+      };
     });
-  }, [activeScreenId, screenList.screens, screenResourceCache]);
+  }, [activeScreenElementCount, activeScreenId]);
+
+  useEffect(() => {
+    if (activeScreenId === null || contentReadyScreenId !== activeScreenId) return;
+    const { next } = studioScreensAround(screenList.screens, activeScreenId);
+    if (!next) return;
+    if (next.detail_loaded) {
+      void screenResourceCache.preloadScreen(next).catch(() => {
+        // Next-Screen preparation is opportunistic and never blocks editing.
+      });
+      return;
+    }
+    let active = true;
+    void getStudioScreen(next.id)
+      .then((screen) => {
+        if (!active) return;
+        setScreenList((current) => {
+          const existing = current.screens.find((candidate) => candidate.id === screen.id);
+          if (existing?.detail_loaded && existing.revision_no === screen.revision_no) {
+            return current;
+          }
+          return {
+            ...current,
+            screens: current.screens.map((candidate) => candidate.id === screen.id
+              ? { ...screen, element_count: screen.elements.length, detail_loaded: true }
+              : candidate),
+          };
+        });
+        return screenResourceCache.preloadScreen(screen);
+      })
+      .catch(() => {
+        // Next-Screen preparation is opportunistic and never blocks editing.
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeScreenId, contentReadyScreenId, screenList.screens, screenResourceCache]);
 
   const screenHistorySnapshot = useCallback((screen: StudioScreen): ScreenHistorySnapshot => ({
     elements: screen.elements,
@@ -10615,7 +10691,7 @@ export default function TeachingStudioPage() {
                               <span className="block px-1 py-1 text-center text-xs font-semibold text-slate-700">
                                 <span className="line-clamp-2">{screenDisplayTitle(screen)}</span>
                                 <span className="mt-0.5 block text-[9px] font-normal text-slate-500">
-                                  {screen.elements.length} elements
+                                  {screen.element_count ?? screen.elements.length} elements
                                 </span>
                               </span>
                             </button>
@@ -10749,6 +10825,7 @@ export default function TeachingStudioPage() {
                   selectedScreen?.layout_id && layoutsLoading && !selectedLayout,
                 )}
                 resourceCache={screenResourceCache}
+                onScreenContentReady={handleScreenContentReady}
                 showGuides={showCanvasGuides}
                 animationPreview={animationPreview}
                 selectedAnimationEffect={activeSelectedAnimationEffect ?? null}
@@ -11336,6 +11413,7 @@ export default function TeachingStudioPage() {
                 selectedScreen?.layout_id && layoutsLoading && !selectedLayout,
               )}
               resourceCache={screenResourceCache}
+              onScreenContentReady={handleScreenContentReady}
               showGuides={showCanvasGuides}
               selectedElementId={selectedElementId}
               onSelectElement={(elementId) => {

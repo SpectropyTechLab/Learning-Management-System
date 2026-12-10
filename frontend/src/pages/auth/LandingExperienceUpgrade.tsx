@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import learningEcosystemHtml from './spectropy-learning-ecosystem.html?raw';
 import {
   AnimatePresence,
   motion,
@@ -227,7 +228,7 @@ export const SchoolSolutionsJourney = () => {
       <iframe
         ref={frameRef}
         title="Problems schools need solved: an animated learning cycle"
-        src="/landing-proof/spectropy-learning-ecosystem.html"
+        srcDoc={learningEcosystemHtml}
         loading="lazy"
         className="block w-full border-0"
         style={{ height: frameHeight }}

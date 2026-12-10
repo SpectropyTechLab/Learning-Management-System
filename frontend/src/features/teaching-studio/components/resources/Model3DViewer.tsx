@@ -8,6 +8,7 @@ interface Model3DViewerProps {
   className?: string;
   mode?: 'preview' | 'canvas' | 'runtime';
   selected?: boolean;
+  active?: boolean;
   settings?: Model3DSettings;
   panZoomRequestToken?: number;
   onSettingsChange?: (settings: Model3DSettings) => void;
@@ -115,6 +116,7 @@ export default function Model3DViewer({
   className = '',
   mode = 'preview',
   selected = false,
+  active = true,
   settings = DEFAULT_MODEL_3D_SETTINGS,
   panZoomRequestToken,
   onSettingsChange,
@@ -153,14 +155,22 @@ export default function Model3DViewer({
   }, [mode, panZoomRequestToken, selected]);
 
   useEffect(() => {
-    let active = true;
+    if (!active) {
+      setModuleReady(false);
+      return;
+    }
+    let mounted = true;
     void import('@google/model-viewer')
-      .then(() => { if (active) setModuleReady(true); })
-      .catch(() => { if (active) setLoadError('The 3D viewer could not be started in this browser.'); });
-    return () => { active = false; };
-  }, []);
+      .then(() => { if (mounted) setModuleReady(true); })
+      .catch(() => { if (mounted) setLoadError('The 3D viewer could not be started in this browser.'); });
+    return () => { mounted = false; };
+  }, [active]);
 
   useEffect(() => {
+    if (!active) {
+      setRenderSource('');
+      return;
+    }
     const controller = new AbortController();
     let objectUrl = '';
     setRenderSource('');
@@ -182,7 +192,7 @@ export default function Model3DViewer({
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [src]);
+  }, [active, src]);
 
   useEffect(() => {
     setAnimations([]);
@@ -237,29 +247,41 @@ export default function Model3DViewer({
 
   useEffect(() => {
     const viewer = viewerRef.current;
-    if (!viewer || !selectedAnimation || !modelLoaded) return;
+    if (!active || !viewer || !selectedAnimation || !modelLoaded) return;
     viewer.animationName = selectedAnimation;
     viewer.timeScale = settings.animationSpeed;
     viewer.currentTime = 0;
     viewer.play({ repetitions: Infinity });
     setPlaying(true);
-  }, [modelLoaded, selectedAnimation, settings.animationSpeed]);
+  }, [active, modelLoaded, selectedAnimation, settings.animationSpeed]);
+
+  useEffect(() => {
+    if (active) return;
+    viewerRef.current?.pause();
+    setPlaying(false);
+    setModelLoaded(false);
+  }, [active]);
+
+  useEffect(() => () => {
+    viewerRef.current?.pause();
+    viewerRef.current = null;
+  }, []);
 
   useEffect(() => {
     const viewer = viewerRef.current;
-    if (!moduleReady || !renderSource || !viewer) return;
-    let active = true;
+    if (!active || !moduleReady || !renderSource || !viewer) return;
+    let mounted = true;
     let readyReported = false;
     let readinessPending = false;
     const finishWhenVisible = async () => {
-      if (!active || readyReported || readinessPending || !viewer.loaded || !viewer.modelIsVisible) return;
+      if (!mounted || readyReported || readinessPending || !viewer.loaded || !viewer.modelIsVisible) return;
       readinessPending = true;
       try {
         if (viewer.updateComplete) await viewer.updateComplete;
         await new Promise<void>((resolve) => {
           window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve()));
         });
-        if (!active) return;
+        if (!mounted) return;
         if (!viewer.loaded || !viewer.modelIsVisible) {
           readinessPending = false;
           return;
@@ -303,23 +325,23 @@ export default function Model3DViewer({
     viewer.addEventListener('progress', reportProgress);
     if (viewer.loaded && viewer.modelIsVisible) synchronizeModel();
     return () => {
-      active = false;
+      mounted = false;
       viewer.removeEventListener('load', synchronizeModel);
       viewer.removeEventListener('model-visibility', synchronizeModel);
       viewer.removeEventListener('error', failModel);
       viewer.removeEventListener('progress', reportProgress);
     };
-  }, [moduleReady, renderSource, updateSettings]);
+  }, [active, moduleReady, renderSource, updateSettings]);
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!moduleReady || !container) return;
+    if (!active || !moduleReady || !container) return;
     const observer = new ResizeObserver(([entry]) => {
       setCompact(entry.contentRect.width < 520 || entry.contentRect.height < 340);
     });
     observer.observe(container);
     return () => observer.disconnect();
-  }, [moduleReady]);
+  }, [active, moduleReady]);
 
   const togglePlayback = () => {
     const viewer = viewerRef.current;
@@ -416,6 +438,10 @@ export default function Model3DViewer({
   const canvasMode = mode === 'canvas';
   const directCameraInteraction = !canvasMode;
   const controlSize = compact ? 'h-8 w-8' : 'h-9 w-9';
+
+  if (!active) {
+    return <div className={`grid place-items-center bg-transparent text-sm font-medium text-slate-500 ${className}`}>3D model</div>;
+  }
 
   if ((!moduleReady || !renderSource) && !loadError) {
     return <div className={`grid place-items-center bg-transparent text-sm text-slate-600 ${className}`}>Loading 3D viewer…</div>;
