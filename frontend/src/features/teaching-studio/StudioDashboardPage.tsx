@@ -30,28 +30,6 @@ const getSessionOrder = (title: string) => {
 
 const formatSessionTitle = (title: string) => title.replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
 
-type ChapterGroup = {
-  key: string;
-  programName: string;
-  gradeNumber: number;
-  subjectName: string;
-  chapterName: string;
-  chapterNumber: number;
-  sessions: PublishedStudioSession[];
-};
-
-const selectClassName = 'min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 shadow-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
-
-const getChapterKey = (item: PublishedStudioSession) =>
-  `${item.program_id}:${item.grade_number}:${item.subject_id}:${item.chapter_id}`;
-
-const getSessionOrder = (title: string) => {
-  const match = title.match(/\bS\s*0*(\d+)\b/i);
-  return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER;
-};
-
-const formatSessionTitle = (title: string) => title.replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
-
 export default function StudioDashboardPage() {
   const navigate = useNavigate();
   const { user, token } = useAuth();
