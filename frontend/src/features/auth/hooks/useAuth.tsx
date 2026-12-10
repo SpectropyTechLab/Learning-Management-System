@@ -1,8 +1,9 @@
 ﻿/* eslint-disable react-refresh/only-export-components */
 // src/contexts/AuthContext.tsx
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import api, { applyToken } from '@/lib/api';
 import type { Role } from '@/features/auth/types';
+import { createTokenScopedRequestCoordinator } from './tokenScopedRequest';
 
 export interface User {
   id: number;
@@ -79,12 +80,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const initialToken = localStorage.getItem('token');
     return Boolean(initialToken);
   });
+  const skipNextTokenBootstrapRef = useRef(false);
+  const refreshCoordinatorRef = useRef<ReturnType<typeof createTokenScopedRequestCoordinator> | null>(null);
+  if (!refreshCoordinatorRef.current) {
+    refreshCoordinatorRef.current = createTokenScopedRequestCoordinator();
+  }
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const handler = (event: Event) => {
       const nextToken = (event as CustomEvent<string | null>).detail ?? null;
-      setToken((prev) => (prev === nextToken ? prev : nextToken));
+      setToken((prev) => {
+        if (prev === nextToken) return prev;
+        refreshCoordinatorRef.current?.invalidate();
+        return nextToken;
+      });
     };
     window.addEventListener('auth-token', handler as EventListener);
     return () => window.removeEventListener('auth-token', handler as EventListener);
@@ -122,6 +132,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [moduleVisibility]);
 
   const logout = useCallback(async () => {
+    refreshCoordinatorRef.current?.invalidate();
+    skipNextTokenBootstrapRef.current = false;
     try {
       await api.post('/auth/logout', null, { _skipAuthRefresh: true } as { _skipAuthRefresh: boolean });
     } catch (error) {
@@ -147,38 +159,52 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
 
-    const res = await api.get('/auth/me');
-    const permissions = Array.isArray(res.data?.permissions) ? res.data.permissions : [];
-    setUser({ ...res.data.user, permissions });
-    setModuleVisibility(res.data?.module_visibility ?? null);
+    return refreshCoordinatorRef.current!.run(token, async ({ isCurrent }) => {
+      const res = await api.get('/auth/me');
+      if (!isCurrent()) return;
+      const permissions = Array.isArray(res.data?.permissions) ? res.data.permissions : [];
+      setUser({ ...res.data.user, permissions });
+      setModuleVisibility(res.data?.module_visibility ?? null);
+    });
   }, [token]);
 
   useEffect(() => {
+    let active = true;
     const fetchUser = async () => {
       if (!token) {
         setUser(null);
         setModuleVisibility(null);
         localStorage.removeItem('auth_user');
         localStorage.removeItem('module_visibility');
-        setLoading(false);
+        if (active) setLoading(false);
         return;
       }
 
       setLoading(true);
 
+      if (skipNextTokenBootstrapRef.current) {
+        skipNextTokenBootstrapRef.current = false;
+        if (active) setLoading(false);
+        return;
+      }
+
       try {
         await refreshUser();
       } catch (error) {
+        if (!active) return;
         console.error('Failed to load user:', error);
         localStorage.removeItem('auth_user');
         localStorage.removeItem('module_visibility');
         setUser(null);
         setModuleVisibility(null);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
-    fetchUser();
+    void fetchUser();
+    return () => {
+      active = false;
+    };
   }, [token, logout, refreshUser]);
 
   const login = useCallback(async (
@@ -197,12 +223,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       Array.isArray(permissions)
         ? { ...user, permissions }
         : user;
+    const hasCompleteBootstrap =
+      Array.isArray(permissions) &&
+      module_visibility &&
+      ['courses', 'question_bank', 'exams', 'teaching_sessions'].every(
+        (key) => typeof module_visibility[key as keyof ModuleVisibility] === 'boolean'
+      );
 
     localStorage.setItem('token', token);
     localStorage.setItem('auth_user', JSON.stringify(nextUser));
     if (module_visibility) {
       localStorage.setItem('module_visibility', JSON.stringify(module_visibility));
     }
+    refreshCoordinatorRef.current?.invalidate();
+    skipNextTokenBootstrapRef.current = Boolean(hasCompleteBootstrap);
     setToken(token);
     setUser(nextUser);
     setModuleVisibility(module_visibility ?? null);
@@ -238,6 +272,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       Array.isArray(permissions)
         ? { ...user, permissions }
         : user;
+    refreshCoordinatorRef.current?.invalidate();
     localStorage.setItem('token', token);
     localStorage.setItem('auth_user', JSON.stringify(nextUser));
     if (module_visibility) {

@@ -65,7 +65,7 @@ const AwardsCabinet: React.FC = () => {
       icon: <CheckCircle2 size={28} />,
       fileName: "My_Exam_Result.pdf",
       filePath: ExamResult,
-      accentColor: "green"
+      accentColor: "blue"
     },
     {
       id: 4,
@@ -75,7 +75,7 @@ const AwardsCabinet: React.FC = () => {
       icon: <FileBarChart2 size={28} />,
       fileName: "Exam_Analysis_Report.pdf",
       filePath: ExamAnalysis,
-      accentColor: "indigo"
+      accentColor: "blue"
     },
     {
       id: 5,
@@ -85,7 +85,7 @@ const AwardsCabinet: React.FC = () => {
       icon: <GraduationCap size={28} />,
       fileName: "Foundation_Report_Card.pdf",
       filePath: ReportCard,
-      accentColor: "purple"
+      accentColor: "blue"
     },
     {
       id: 6,
@@ -95,7 +95,7 @@ const AwardsCabinet: React.FC = () => {
       icon: <FileBarChart2 size={28} />,
       fileName: "Teacher_Feedback_Report.pdf",
       filePath: TeacherReport,
-      accentColor: "teal"
+      accentColor: "blue"
     },
     // ---- Certificates Section ----
     // Note: Renamed titles slightly to sound more impressive in the UI
@@ -145,13 +145,13 @@ const AwardsCabinet: React.FC = () => {
       <div className="max-w-7xl mx-auto">
         
         {/* Hero Section */}
-        <div className="relative overflow-hidden bg-gradient-to-r from-indigo-600 to-purple-600 rounded-3xl p-8 md:p-12 mb-12 shadow-xl text-white">
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0b2b5d] to-[#153d8a] p-8 text-white shadow-xl md:p-12 mb-12">
           <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-8">
             <div>
               <h1 className="text-4xl md:text-5xl font-extrabold mb-4 tracking-tight">
                 Your Achievement Cabinet
               </h1>
-              <p className="text-lg text-indigo-100 max-w-2xl">
+              <p className="max-w-2xl text-lg text-blue-100">
                 Access your official performance data, track your progress, and collect your well-earned certifications. Keep pushing the boundaries!
               </p>
             </div>
@@ -161,12 +161,12 @@ const AwardsCabinet: React.FC = () => {
             </div>
           </div>
           {/* Decorative background circles */}
-          <div className="absolute top-0 right-0 -mt-20 -mr-20 w-80 h-80 bg-purple-500/30 rounded-full blur-3xl"></div>
-          <div className="absolute bottom-0 left-0 -mb-20 -ml-20 w-60 h-60 bg-indigo-500/30 rounded-full blur-3xl"></div>
+          <div className="absolute top-0 right-0 -mt-20 -mr-20 h-80 w-80 rounded-full bg-cyan-400/15 blur-3xl"></div>
+          <div className="absolute bottom-0 left-0 -mb-20 -ml-20 h-60 w-60 rounded-full bg-blue-400/20 blur-3xl"></div>
         </div>
 
         {/* Section: Performance Reports */}
-        <SectionHeader title="Performance Insights & Reports" icon={<FileBarChart2 className="text-indigo-600"/>} />
+        <SectionHeader title="Performance Insights & Reports" icon={<FileBarChart2 className="text-[#153d8a]"/>} />
         
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">
           {reports.map((item) => (
@@ -175,7 +175,7 @@ const AwardsCabinet: React.FC = () => {
         </div>
 
         {/* Section: Certificates */}
-        <SectionHeader title="Hall of Fame: Certificates" icon={<Award className="text-amber-500"/>} />
+        <SectionHeader title="Hall of Fame: Certificates" icon={<Award className="text-[#153d8a]"/>} />
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
            {certificates.map((item) => (
@@ -207,9 +207,9 @@ const AwardCard: React.FC<{ item: AwardItem; onDownload: (item: AwardItem) => vo
   const bgLight = `bg-${item.accentColor}-50`;
   const textColor = `text-${item.accentColor}-600`;
   const borderColor = `hover:border-${item.accentColor}-300`;
-  const buttonBg = `bg-${item.accentColor}-600`;
-  const buttonHover = `hover:bg-${item.accentColor}-700`;
-  const ringFocus = `focus:ring-${item.accentColor}-500`;
+  const buttonBg = 'bg-[#0b2b5d]';
+  const buttonHover = 'hover:bg-[#071b3b]';
+  const ringFocus = 'focus:ring-[#153d8a]';
 
   return (
     <div 
@@ -237,12 +237,12 @@ const AwardCard: React.FC<{ item: AwardItem; onDownload: (item: AwardItem) => vo
 // Design 2: Premium Certificate Card (Wide format)
 const CertificateCard: React.FC<{ item: AwardItem; onDownload: (item: AwardItem) => void }> = ({ item, onDownload }) => {
    return (
-    <div className="group relative bg-white rounded-2xl overflow-hidden border border-amber-100 shadow-md transition-all duration-300 hover:shadow-xl hover:-translate-y-1">
+    <div className="group relative overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-md transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
       {/* decorative background bar */}
-      <div className="absolute top-0 left-0 w-2 h-full bg-gradient-to-b from-amber-300 to-amber-500"></div>
+      <div className="absolute left-0 top-0 h-full w-2 bg-gradient-to-b from-[#153d8a] to-[#0b2b5d]"></div>
       
       <div className="p-6 md:p-8 flex flex-col md:flex-row items-center md:items-start gap-6 pl-8">
-        <div className="p-4 bg-gradient-to-br from-amber-100 to-yellow-50 text-amber-600 rounded-full border-4 border-white shadow-md group-hover:rotate-12 transition-transform">
+        <div className="rounded-full border-4 border-white bg-blue-50 p-4 text-[#153d8a] shadow-md transition-transform group-hover:rotate-12">
           {item.icon}
         </div>
         
@@ -252,7 +252,7 @@ const CertificateCard: React.FC<{ item: AwardItem; onDownload: (item: AwardItem)
           
            <button
               onClick={() => onDownload(item)}
-              className="inline-flex items-center gap-2 py-2.5 px-6 rounded-full bg-gradient-to-r from-amber-500 to-yellow-500 text-white font-bold text-sm shadow-sm hover:shadow-md transition-all hover:from-amber-600 hover:to-yellow-600"
+              className="inline-flex items-center gap-2 rounded-full bg-[#0b2b5d] px-6 py-2.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-[#071b3b] hover:shadow-md focus:outline-none focus:ring-2 focus:ring-[#153d8a] focus:ring-offset-2"
             >
               <Download size={18} />
               Claim Certificate

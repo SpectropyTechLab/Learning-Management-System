@@ -288,6 +288,10 @@ test('teacher current-release read comes only from session_releases and is progr
       assert.deepEqual(params, [30]);
       return { rows: [{ school_id: 9 }] };
     }
+    if (sql.includes('from question_bank_school_assignments')) {
+      assert.deepEqual(params, [4, [9]]);
+      return { rows: [{ ok: 1 }] };
+    }
     throw new Error(`Unhandled query: ${sql}`);
   };
   t.after(() => {
@@ -312,6 +316,9 @@ test('client admin lists the latest tenant releases and receives frozen Screen c
   pool.query = async (text, params) => {
     const sql = normalizeSql(text);
     assert.match(sql, /distinct on \(sr\.session_id\)/);
+    assert.match(sql, /manifest_json #>> '\{session,title\}' as session_title/);
+    assert.match(sql, /jsonb_array_length\(sr\.manifest_json -> 'screens'\)/);
+    assert.doesNotMatch(sql, /sr\.manifest_json, sr\.published_at/);
     assert.deepEqual(params, [7]);
     return { rows: [{
       id: 101,
@@ -319,12 +326,11 @@ test('client admin lists the latest tenant releases and receives frozen Screen c
       session_id: 25,
       release_number: 2,
       published_at: '2026-11-04T10:00:00.000Z',
-      manifest_json: {
-        session: { title: 'Published Motion', program_id: 4, program_school_id: 9 },
-        screens: [{ screen_id: 40 }, { screen_id: 41 }],
-      },
+      session_title: 'Published Motion',
+      screen_count: 2,
       program_id: 4,
       program_name: 'Foundation',
+      program_school_id: null,
       grade_number: 8,
       subject_id: 6,
       subject_name: 'Physics',
@@ -345,6 +351,107 @@ test('client admin lists the latest tenant releases and receives frozen Screen c
   assert.equal(sessions.length, 1);
   assert.equal(sessions[0].session_title, 'Published Motion');
   assert.equal(sessions[0].screen_count, 2);
+});
+
+test('published Session summaries preserve legacy title and Screen count fallbacks', async (t) => {
+  const originalQuery = pool.query;
+  pool.query = async () => ({ rows: [{
+    id: 102,
+    client_id: 7,
+    session_id: 26,
+    release_number: 1,
+    published_at: '2026-11-04T10:00:00.000Z',
+    session_title: null,
+    screen_count: null,
+    program_id: 4,
+    program_name: 'Foundation',
+    program_school_id: null,
+    grade_number: 8,
+    subject_id: 6,
+    subject_name: 'Physics',
+    chapter_id: 11,
+    chapter_name: 'Motion',
+    chapter_number: 2,
+    topic_id: 12,
+    topic_name: 'Speed',
+    subtopic_id: 13,
+    subtopic_name: 'Uniform motion',
+  }] });
+  t.after(() => { pool.query = originalQuery; });
+
+  const sessions = await listPublishedSessions({
+    user: { id: 30, role: 'client_admin', client_id: 7 },
+  });
+  assert.equal(sessions[0].session_title, 'Session 26');
+  assert.equal(sessions[0].screen_count, 0);
+});
+
+test('teacher published Session summaries include only assigned programs', async (t) => {
+  const originalQuery = pool.query;
+  pool.query = async (text, params) => {
+    const sql = normalizeSql(text);
+    if (sql.includes('from school_memberships')) {
+      assert.deepEqual(params, [30, ['teacher']]);
+      return { rows: [{ school_id: 9 }] };
+    }
+    if (sql.includes('from question_bank_school_assignments')) {
+      assert.deepEqual(params, [[9]]);
+      return { rows: [{ program_id: 4 }] };
+    }
+    assert.deepEqual(params, [null]);
+    return { rows: [
+      {
+        id: 101, client_id: 7, session_id: 25, release_number: 2,
+        published_at: '2026-11-04T10:00:00.000Z', session_title: 'Assigned Motion',
+        screen_count: 2, program_id: 4, program_name: 'Foundation', program_school_id: 9,
+        grade_number: 8,
+        subject_id: 6, subject_name: 'Physics', chapter_id: 11, chapter_name: 'Motion',
+        chapter_number: 2, topic_id: 12, topic_name: 'Speed', subtopic_id: 13,
+        subtopic_name: 'Uniform motion',
+      },
+      {
+        id: 102, client_id: 8, session_id: 26, release_number: 1,
+        published_at: '2026-11-03T10:00:00.000Z', session_title: 'Unassigned Chemistry',
+        screen_count: 1, program_id: 5, program_name: 'Advanced', program_school_id: 99,
+        grade_number: 9,
+        subject_id: 7, subject_name: 'Chemistry', chapter_id: 21, chapter_name: 'Atoms',
+        chapter_number: 1, topic_id: 22, topic_name: 'Structure', subtopic_id: 23,
+        subtopic_name: 'Atomic models',
+      },
+    ] };
+  };
+  t.after(() => { pool.query = originalQuery; });
+
+  const sessions = await listPublishedSessions({
+    user: { id: 30, role: 'teacher', client_id: 7 },
+  });
+
+  assert.deepEqual(sessions.map((session) => session.session_id), [25]);
+  assert.equal(sessions[0].session_title, 'Assigned Motion');
+});
+
+test('school owner published Session summaries preserve direct program ownership access', async (t) => {
+  const originalQuery = pool.query;
+  pool.query = async (text) => {
+    const sql = normalizeSql(text);
+    if (sql.includes('from school_memberships')) return { rows: [{ school_id: 9 }] };
+    if (sql.includes('from question_bank_school_assignments')) return { rows: [] };
+    return { rows: [{
+      id: 103, client_id: 7, session_id: 27, release_number: 1,
+      published_at: '2026-11-04T10:00:00.000Z', session_title: 'Owned Program Session',
+      screen_count: 1, program_id: 6, program_name: 'School Program', program_school_id: 9,
+      grade_number: 8, subject_id: 6, subject_name: 'Physics', chapter_id: 11,
+      chapter_name: 'Motion', chapter_number: 2, topic_id: 12, topic_name: 'Speed',
+      subtopic_id: 13, subtopic_name: 'Uniform motion',
+    }] };
+  };
+  t.after(() => { pool.query = originalQuery; });
+
+  const sessions = await listPublishedSessions({
+    user: { id: 31, role: 'school_owner', client_id: 7 },
+  });
+
+  assert.deepEqual(sessions.map((session) => session.session_id), [27]);
 });
 
 test('published Session history returns immutable releases newest first', async (t) => {
@@ -590,7 +697,7 @@ test('teacher presenter data exposes only pinned per-screen narration to an assi
       },
     }] };
     if (sql.includes('from school_memberships')) return { rows: [{ school_id: 12 }] };
-    if (sql.includes('from question_bank_school_assignments')) return { rows: [] };
+    if (sql.includes('from question_bank_school_assignments')) return { rows: [{ program_id: 4 }] };
     return { rows: [] };
   };
   t.after(() => { pool.query = originalQuery; });

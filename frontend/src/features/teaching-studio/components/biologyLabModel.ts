@@ -34,6 +34,9 @@ export const loadBiologyLabCatalog = () => {
   catalogPromise ||= fetch('/studio-labs/biology/biology-lab-catalog.json').then((response) => {
     if (!response.ok) throw new Error('Unable to load the Biology Lab catalogue.');
     return response.json() as Promise<BiologyLabCatalog>;
+  }).catch((error) => {
+    catalogPromise = null;
+    throw error;
   });
   return catalogPromise;
 };

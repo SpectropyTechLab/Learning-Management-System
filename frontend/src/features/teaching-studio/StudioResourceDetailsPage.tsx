@@ -38,6 +38,8 @@ export default function StudioResourceDetailsPage() {
     return () => { active = false; };
   }, [resource?.id, reloadKey]);
   const selectedVersion: StudioResourceVersion | null = resource?.versions.find((version) => version.id === selectedVersionId) || resource?.versions[0] || null;
+  const runtimeMetadata = selectedVersion?.metadata_json?.runtime as Record<string, unknown> | undefined;
+  const simulationNavigation = runtimeMetadata?.simulation_navigation as { status?: string } | undefined;
   let simulationProject: SimulationDocument | null = null;
   if (resource?.resource_type === 'simulation' && selectedVersion?.metadata_json?.authoring && typeof selectedVersion.metadata_json.authoring === 'object') {
     try {

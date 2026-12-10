@@ -1,4 +1,5 @@
 import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
 import { useAuth } from '@/app/providers/AuthProvider';
 import Spinner from '@/components/ui/Spinner';
 import type { Role } from '@/features/auth/types';
@@ -7,108 +8,113 @@ import ProtectedRoute from './ProtectedRoute';
 // Auth pages
 import LoginPage from '@/pages/auth/LoginPage';
 import LandingPage from '@/pages/auth/LandingPage';
-import Courses from '@/pages/course/CoursesPage';
-
-// SuperAdmin
-import PlatformDashboard from '@/pages/dashboard/superadmin/PlatformDashboard';
-import RegisterAdmin from '@/pages/dashboard/superadmin/RegisterAdmin';
-import ClientsPage from '@/pages/dashboard/superadmin/ClientsPage';
-import PacksPage from '@/pages/dashboard/superadmin/PacksPage';
-import PackManagePage from '@/pages/dashboard/superadmin/PackManagePage';
-import EntitlementsPage from '@/pages/dashboard/superadmin/EntitlementsPage';
-import QuestionBankEntitlementsPage from '@/pages/dashboard/superadmin/QuestionBankEntitlementsPage';
-import ExamEntitlementsPage from '@/pages/dashboard/superadmin/ExamEntitlementsPage';
-import UsersPage from '@/pages/dashboard/superadmin/UsersPage';
-import PermissionsPage from '@/pages/dashboard/superadmin/PermissionsPage';
-
-// Admin / Client / School
-import AdminDashboard from '@/pages/dashboard/admin/admindashboard';
-import OrgDashboard from '@/pages/dashboard/admin/OrgDashboard';
-import CourseContent from '@/pages/course/admin/CourseContent';
-import EnrollUsers from '@/pages/course/admin/EnrollUsersBulk';
-
-// Teacher
-import TeacherDashboard from '@/pages/dashboard/teacher/Dashboard';
-
-// Student
-import StudentDashboard from '@/pages/dashboard/student/StudentDashboard';
-import StudentCourseView from '@/pages/course/student/StudentCourseView';
-import StudentExamResultPlaceholderPage from '@/pages/exams/student/StudentExamResultPlaceholderPage';
-import StudentExamRuntimePage from '@/pages/exams/student/StudentExamRuntimePage';
 
 // Common
-import ContentViewer from '@/features/courses/components/player/ContentViewer';
 import Unauthorized from '@/pages/auth/Unauthorized';
-import ContentAuthorizerProfile from '@/pages/dashboard/content_authorizer/Profile';
-import ContentAuthorizerCourseContent from '@/pages/course/content_authorizer/CourseContent';
-import ContentAuthorizerCourses from '@/pages/dashboard/content_authorizer/Courses';
-import ContentAuthorizerDashboard from '@/pages/dashboard/content_authorizer/Dashboard';
-import ContentAuthorizerPacksPage from '@/pages/dashboard/content_authorizer/PacksPage';
-import ContentAuthorizerPackManagePage from '@/pages/dashboard/content_authorizer/PackManagePage';
-import ContentAuthorizerCommunity from '@/pages/dashboard/content_authorizer/Community';
-import SchoolOwnerProfile from '@/pages/dashboard/school_owner/Profile';
-import SchoolOwnerCourseContent from '@/pages/course/school_owner/CourseContent';
-import SchoolOwnerEnrollUsers from '@/pages/course/school_owner/EnrollUsers';
-import SchoolOwnerCourses from '@/pages/dashboard/school_owner/Courses';
-import SchoolOwnerDashboard from '@/pages/dashboard/school_owner/Dashboard';
-import AdminProfile from '@/pages/dashboard/admin/Profile';
-import LicensedContentPage from '@/pages/dashboard/admin/LicensedContentPage';
-import TeacherCourseContent from '@/pages/course/teacher/CourseContent';
-import TeacherProfile from '@/pages/dashboard/teacher/Profile';
-import TeacherHome from '@/pages/dashboard/teacher/TeacherHome';
-import QuestionBankPage from '@/pages/questions/QuestionBankPage';
-import QuestionCreatePage from '@/pages/questions/QuestionCreatePage';
-import QuestionEditPage from '@/pages/questions/QuestionEditPage';
-import QuestionDeletePage from '@/pages/questions/QuestionDeletePage';
-import QuestionBulkUploadPage from '@/pages/questions/QuestionBulkUploadPage';
-import QuestionConverterPage from '@/pages/questions/QuestionConverterPage';
-import QuestionProgramsPage from '@/pages/questions/QuestionProgramsPage';
-import QuestionProgramCreatePage from '@/pages/questions/QuestionProgramCreatePage';
-import QuestionProgramEditPage from '@/pages/questions/QuestionProgramEditPage';
-import QuestionGradesPage from '@/pages/questions/QuestionGradesPage';
-import QuestionGradeCreatePage from '@/pages/questions/QuestionGradeCreatePage';
-import QuestionGradeEditPage from '@/pages/questions/QuestionGradeEditPage';
-import QuestionSubjectsPage from '@/pages/questions/QuestionSubjectsPage';
-import QuestionSubjectCreatePage from '@/pages/questions/QuestionSubjectCreatePage';
-import QuestionSubjectEditPage from '@/pages/questions/QuestionSubjectEditPage';
-import QuestionChaptersPage from '@/pages/questions/QuestionChaptersPage';
-import QuestionChapterCreatePage from '@/pages/questions/QuestionChapterCreatePage';
-import QuestionChapterEditPage from '@/pages/questions/QuestionChapterEditPage';
-import QuestionTopicsPage from '@/pages/questions/QuestionTopicsPage';
-import QuestionTopicCreatePage from '@/pages/questions/QuestionTopicCreatePage';
-import QuestionTopicEditPage from '@/pages/questions/QuestionTopicEditPage';
-import QuestionPassagesPage from '@/pages/questions/QuestionPassagesPage';
-import QuestionPassageCreatePage from '@/pages/questions/QuestionPassageCreatePage';
-import QuestionPassageEditPage from '@/pages/questions/QuestionPassageEditPage';
-import ExamListPage from '@/pages/exams/ExamListPage';
-import ExamCreatePage from '@/pages/exams/ExamCreatePage';
-import ExamBuilderPage from '@/pages/exams/ExamBuilderPage';
-import ExamPaperPreviewPage from '@/pages/exams/ExamPaperPreviewPage';
-import ExamSectionQuestionsPage from '@/pages/exams/ExamSectionQuestionsPage';
-import BlueprintsPage from '@/pages/exams/BlueprintsPage';
-import ProgramMicroScheduleUploadPage from '@/pages/teaching-sessions/ProgramMicroScheduleUploadPage';
-import ProgramLessonPlannerUploadPage from '@/pages/teaching-sessions/ProgramLessonPlannerUploadPage';
-import ProgramTemplateMappingPage from '@/pages/teaching-sessions/ProgramTemplateMappingPage';
-import ClientEntitlementsPage from '@/pages/teaching-sessions/ClientEntitlementsPage';
-import TeachingSessionSetupPage from '@/pages/teaching-sessions/TeachingSessionSetupPage';
-import TeacherTrackerPermissionsPage from '@/pages/teaching-sessions/TeacherTrackerPermissionsPage';
-import TeachingSessionsListPage from '@/pages/teaching-sessions/TeachingSessionsListPage';
-import MyTeachingSessionsPage from '@/pages/teaching-sessions/MyTeachingSessionsPage';
-import TeachingSessionDetailPage from '@/pages/teaching-sessions/TeachingSessionDetailPage';
-import TeachingSessionAnalyticsPage from '@/pages/teaching-sessions/TeachingSessionAnalyticsPage';
-import TeachingStudioPage from '@/features/teaching-studio/TeachingStudioPage';
-import StudioSessionSetupPage from '@/features/teaching-studio/setup/StudioSessionSetupPage';
-import StudioDashboardPage from '@/features/teaching-studio/StudioDashboardPage';
-import StudioCurriculumPage from '@/features/teaching-studio/StudioCurriculumPage';
-import StudioSessionPlanPage from '@/features/teaching-studio/StudioSessionPlanPage';
-import StudioSessionScriptsPage from '@/features/teaching-studio/StudioSessionScriptsPage';
-import StudioResourceLibraryPage from '@/features/teaching-studio/StudioResourceLibraryPage';
-import StudioResourceDetailsPage from '@/features/teaching-studio/StudioResourceDetailsPage';
-import StudioEditorEntryPage from '@/features/teaching-studio/StudioEditorEntryPage';
-import StudioSessionPlayerPage from '@/features/teaching-studio/StudioSessionPlayerPage';
-import StudioSessionLibraryPage from '@/features/teaching-studio/StudioSessionLibraryPage';
-import StudioReviewQueuePage from '@/features/teaching-studio/StudioReviewQueuePage';
-import StudioSessionReviewPage from '@/features/teaching-studio/StudioSessionReviewPage';
+
+// Protected feature pages are loaded on demand. Rollup groups these imports into
+// route chunks and shared dependency chunks, keeping unrelated features out of
+// the initial application entry without changing route behavior.
+const Courses = lazy(() => import('@/pages/course/CoursesPage'));
+const ContentViewer = lazy(() => import('@/features/courses/components/player/ContentViewer'));
+const PlatformDashboard = lazy(() => import('@/pages/dashboard/superadmin/PlatformDashboard'));
+const RegisterAdmin = lazy(() => import('@/pages/dashboard/superadmin/RegisterAdmin'));
+const ClientsPage = lazy(() => import('@/pages/dashboard/superadmin/ClientsPage'));
+const PacksPage = lazy(() => import('@/pages/dashboard/superadmin/PacksPage'));
+const PackManagePage = lazy(() => import('@/pages/dashboard/superadmin/PackManagePage'));
+const EntitlementsPage = lazy(() => import('@/pages/dashboard/superadmin/EntitlementsPage'));
+const QuestionBankEntitlementsPage = lazy(() => import('@/pages/dashboard/superadmin/QuestionBankEntitlementsPage'));
+const ExamEntitlementsPage = lazy(() => import('@/pages/dashboard/superadmin/ExamEntitlementsPage'));
+const UsersPage = lazy(() => import('@/pages/dashboard/superadmin/UsersPage'));
+const PermissionsPage = lazy(() => import('@/pages/dashboard/superadmin/PermissionsPage'));
+const AdminDashboard = lazy(() => import('@/pages/dashboard/admin/admindashboard'));
+const OrgDashboard = lazy(() => import('@/pages/dashboard/admin/OrgDashboard'));
+const CourseContent = lazy(() => import('@/pages/course/admin/CourseContent'));
+const EnrollUsers = lazy(() => import('@/pages/course/admin/EnrollUsersBulk'));
+const TeacherDashboard = lazy(() => import('@/pages/dashboard/teacher/Dashboard'));
+const StudentDashboard = lazy(() => import('@/pages/dashboard/student/StudentDashboard'));
+const StudentCourseView = lazy(() => import('@/pages/course/student/StudentCourseView'));
+const StudentExamResultPlaceholderPage = lazy(() => import('@/pages/exams/student/StudentExamResultPlaceholderPage'));
+const StudentExamRuntimePage = lazy(() => import('@/pages/exams/student/StudentExamRuntimePage'));
+const ContentAuthorizerProfile = lazy(() => import('@/pages/dashboard/content_authorizer/Profile'));
+const ContentAuthorizerCourseContent = lazy(() => import('@/pages/course/content_authorizer/CourseContent'));
+const ContentAuthorizerCourses = lazy(() => import('@/pages/dashboard/content_authorizer/Courses'));
+const ContentAuthorizerDashboard = lazy(() => import('@/pages/dashboard/content_authorizer/Dashboard'));
+const ContentAuthorizerPacksPage = lazy(() => import('@/pages/dashboard/content_authorizer/PacksPage'));
+const ContentAuthorizerPackManagePage = lazy(() => import('@/pages/dashboard/content_authorizer/PackManagePage'));
+const ContentAuthorizerCommunity = lazy(() => import('@/pages/dashboard/content_authorizer/Community'));
+const SchoolOwnerProfile = lazy(() => import('@/pages/dashboard/school_owner/Profile'));
+const SchoolOwnerCourseContent = lazy(() => import('@/pages/course/school_owner/CourseContent'));
+const SchoolOwnerEnrollUsers = lazy(() => import('@/pages/course/school_owner/EnrollUsers'));
+const SchoolOwnerCourses = lazy(() => import('@/pages/dashboard/school_owner/Courses'));
+const SchoolOwnerDashboard = lazy(() => import('@/pages/dashboard/school_owner/Dashboard'));
+const AdminProfile = lazy(() => import('@/pages/dashboard/admin/Profile'));
+const LicensedContentPage = lazy(() => import('@/pages/dashboard/admin/LicensedContentPage'));
+const TeacherCourseContent = lazy(() => import('@/pages/course/teacher/CourseContent'));
+const TeacherProfile = lazy(() => import('@/pages/dashboard/teacher/Profile'));
+const TeacherHome = lazy(() => import('@/pages/dashboard/teacher/TeacherHome'));
+const QuestionBankPage = lazy(() => import('@/pages/questions/QuestionBankPage'));
+const QuestionCreatePage = lazy(() => import('@/pages/questions/QuestionCreatePage'));
+const QuestionEditPage = lazy(() => import('@/pages/questions/QuestionEditPage'));
+const QuestionDeletePage = lazy(() => import('@/pages/questions/QuestionDeletePage'));
+const QuestionBulkUploadPage = lazy(() => import('@/pages/questions/QuestionBulkUploadPage'));
+const QuestionConverterPage = lazy(() => import('@/pages/questions/QuestionConverterPage'));
+const QuestionProgramsPage = lazy(() => import('@/pages/questions/QuestionProgramsPage'));
+const QuestionProgramCreatePage = lazy(() => import('@/pages/questions/QuestionProgramCreatePage'));
+const QuestionProgramEditPage = lazy(() => import('@/pages/questions/QuestionProgramEditPage'));
+const QuestionGradesPage = lazy(() => import('@/pages/questions/QuestionGradesPage'));
+const QuestionGradeCreatePage = lazy(() => import('@/pages/questions/QuestionGradeCreatePage'));
+const QuestionGradeEditPage = lazy(() => import('@/pages/questions/QuestionGradeEditPage'));
+const QuestionSubjectsPage = lazy(() => import('@/pages/questions/QuestionSubjectsPage'));
+const QuestionSubjectCreatePage = lazy(() => import('@/pages/questions/QuestionSubjectCreatePage'));
+const QuestionSubjectEditPage = lazy(() => import('@/pages/questions/QuestionSubjectEditPage'));
+const QuestionChaptersPage = lazy(() => import('@/pages/questions/QuestionChaptersPage'));
+const QuestionChapterCreatePage = lazy(() => import('@/pages/questions/QuestionChapterCreatePage'));
+const QuestionChapterEditPage = lazy(() => import('@/pages/questions/QuestionChapterEditPage'));
+const QuestionTopicsPage = lazy(() => import('@/pages/questions/QuestionTopicsPage'));
+const QuestionTopicCreatePage = lazy(() => import('@/pages/questions/QuestionTopicCreatePage'));
+const QuestionTopicEditPage = lazy(() => import('@/pages/questions/QuestionTopicEditPage'));
+const QuestionPassagesPage = lazy(() => import('@/pages/questions/QuestionPassagesPage'));
+const QuestionPassageCreatePage = lazy(() => import('@/pages/questions/QuestionPassageCreatePage'));
+const QuestionPassageEditPage = lazy(() => import('@/pages/questions/QuestionPassageEditPage'));
+const ExamListPage = lazy(() => import('@/pages/exams/ExamListPage'));
+const ExamCreatePage = lazy(() => import('@/pages/exams/ExamCreatePage'));
+const ExamBuilderPage = lazy(() => import('@/pages/exams/ExamBuilderPage'));
+const ExamPaperPreviewPage = lazy(() => import('@/pages/exams/ExamPaperPreviewPage'));
+const ExamSectionQuestionsPage = lazy(() => import('@/pages/exams/ExamSectionQuestionsPage'));
+const BlueprintsPage = lazy(() => import('@/pages/exams/BlueprintsPage'));
+const ProgramMicroScheduleUploadPage = lazy(() => import('@/pages/teaching-sessions/ProgramMicroScheduleUploadPage'));
+const ProgramLessonPlannerUploadPage = lazy(() => import('@/pages/teaching-sessions/ProgramLessonPlannerUploadPage'));
+const ProgramTemplateMappingPage = lazy(() => import('@/pages/teaching-sessions/ProgramTemplateMappingPage'));
+const ClientEntitlementsPage = lazy(() => import('@/pages/teaching-sessions/ClientEntitlementsPage'));
+const TeachingSessionSetupPage = lazy(() => import('@/pages/teaching-sessions/TeachingSessionSetupPage'));
+const TeacherTrackerPermissionsPage = lazy(() => import('@/pages/teaching-sessions/TeacherTrackerPermissionsPage'));
+const TeachingSessionsListPage = lazy(() => import('@/pages/teaching-sessions/TeachingSessionsListPage'));
+const MyTeachingSessionsPage = lazy(() => import('@/pages/teaching-sessions/MyTeachingSessionsPage'));
+const TeachingSessionDetailPage = lazy(() => import('@/pages/teaching-sessions/TeachingSessionDetailPage'));
+const TeachingSessionAnalyticsPage = lazy(() => import('@/pages/teaching-sessions/TeachingSessionAnalyticsPage'));
+const TeachingStudioPage = lazy(() => import('@/features/teaching-studio/TeachingStudioPage'));
+const StudioSessionSetupPage = lazy(() => import('@/features/teaching-studio/setup/StudioSessionSetupPage'));
+const StudioDashboardPage = lazy(() => import('@/features/teaching-studio/StudioDashboardPage'));
+const StudioCurriculumPage = lazy(() => import('@/features/teaching-studio/StudioCurriculumPage'));
+const StudioSessionPlanPage = lazy(() => import('@/features/teaching-studio/StudioSessionPlanPage'));
+const StudioSessionScriptsPage = lazy(() => import('@/features/teaching-studio/StudioSessionScriptsPage'));
+const StudioResourceLibraryPage = lazy(() => import('@/features/teaching-studio/StudioResourceLibraryPage'));
+const StudioResourceDetailsPage = lazy(() => import('@/features/teaching-studio/StudioResourceDetailsPage'));
+const StudioEditorEntryPage = lazy(() => import('@/features/teaching-studio/StudioEditorEntryPage'));
+const StudioSessionPlayerPage = lazy(() => import('@/features/teaching-studio/StudioSessionPlayerPage'));
+const StudioSessionLibraryPage = lazy(() => import('@/features/teaching-studio/StudioSessionLibraryPage'));
+const StudioReviewQueuePage = lazy(() => import('@/features/teaching-studio/StudioReviewQueuePage'));
+const StudioSessionReviewPage = lazy(() => import('@/features/teaching-studio/StudioSessionReviewPage'));
+
+const RouteLoadingFallback = () => (
+  <div className="flex min-h-[12rem] items-center justify-center" role="status" aria-live="polite">
+    <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-medium text-slate-600">
+      <span className="h-5 w-5 animate-spin rounded-full border-2 border-blue-700 border-t-transparent" aria-hidden="true" />
+      Loading page…
+    </div>
+  </div>
+);
 
 export default function AppRoutes() {
   const { loading } = useAuth();
@@ -123,7 +129,8 @@ export default function AppRoutes() {
   );
 
   return (
-    <Routes>
+    <Suspense fallback={<RouteLoadingFallback />}>
+      <Routes>
       {/* Public Routes */}
       <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<LoginPage />} />
@@ -533,6 +540,7 @@ export default function AppRoutes() {
 
       {/* Fallback */}
       <Route path="*" element={<Navigate to="/login" replace />} />
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }

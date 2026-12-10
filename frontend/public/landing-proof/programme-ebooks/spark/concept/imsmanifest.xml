@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest identifier="MANIFEST-G9-CHEM-MATTER" version="1.0" xmlns="http://www.imsproject.org/xsd/imscp_rootv1p1p2" xmlns:adlcp="http://www.adlnet.org/xsd/adlcp_rootv1p2">
+<metadata><schema>ADL SCORM</schema><schemaversion>1.2</schemaversion></metadata>
+<organizations default="ORG-G9"><organization identifier="ORG-G9"><title>Class 9 Chemistry – Matter Around Us</title><item identifier="ITEM-G9" identifierref="RES-G9"><title>Matter Around Us</title></item></organization></organizations>
+<resources><resource identifier="RES-G9" type="webcontent" adlcp:scormtype="sco" href="index.html">
+<file href="css/style.css"/>
+<file href="index.html"/>
+<file href="js/app.js"/>
+<file href="js/scorm.js"/>
+<file href="pages/page-001.jpg"/>
+<file href="pages/page-002.jpg"/>
+<file href="pages/page-003.jpg"/>
+<file href="pages/page-004.jpg"/>
+<file href="pages/page-005.jpg"/>
+<file href="pages/page-006.jpg"/>
+<file href="pages/page-007.jpg"/>
+<file href="pages/page-008.jpg"/>
+<file href="pages/page-009.jpg"/>
+<file href="pages/page-010.jpg"/>
+<file href="pages/page-011.jpg"/>
+</resource></resources></manifest>

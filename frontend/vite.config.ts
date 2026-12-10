@@ -35,9 +35,16 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // The production bundle is slightly above 5 MiB. Keep the ceiling
-        // explicit and bounded while still allowing Workbox to precache it.
-        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+        // Install only the application shell. Route-level chunks, Studio labs,
+        // simulations and media are cached after the user actually opens them.
+        // This preserves useful offline revisits without downloading every role
+        // and feature during service-worker installation.
+        globPatterns: [
+          'index.html',
+          'assets/app-*.js',
+          'assets/index-*.css',
+        ],
+        cleanupOutdatedCaches: true,
         // Lab and simulation HTML files are standalone runtimes, not SPA routes.
         // Without these exclusions, the navigation fallback can render the LMS
         // application shell inside their iframes in production.
@@ -45,15 +52,90 @@ export default defineConfig({
           /^\/studio-labs\//,
           /^\/simulation-runtimes\//,
         ],
-        // Subject simulation engines are fetched only when that subject opens.
-        // Keeping them out of the install precache preserves subject-level lazy loading.
-        globIgnores: ['**/simulation-runtimes/**'],
+        runtimeCaching: [
+          {
+            // Hashed feature chunks are immutable and safe to reuse offline once
+            // visited. API responses are intentionally outside this rule.
+            urlPattern: ({ request, url }) =>
+              url.origin === self.location.origin &&
+              !url.pathname.startsWith('/api/') &&
+              request.destination === 'script',
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'spectropy-feature-scripts',
+              cacheableResponse: { statuses: [0, 200] },
+              expiration: {
+                maxEntries: 250,
+                maxAgeSeconds: 30 * 24 * 60 * 60,
+              },
+            },
+          },
+          {
+            urlPattern: ({ request, url }) =>
+              url.origin === self.location.origin &&
+              !url.pathname.startsWith('/api/') &&
+              request.destination === 'style',
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'spectropy-feature-styles',
+              cacheableResponse: { statuses: [0, 200] },
+              expiration: {
+                maxEntries: 80,
+                maxAgeSeconds: 30 * 24 * 60 * 60,
+              },
+            },
+          },
+          {
+            // Standalone teaching labs and simulations must keep their own HTML
+            // entry points rather than receiving the SPA navigation fallback.
+            urlPattern: ({ url }) =>
+              url.origin === self.location.origin &&
+              (/^\/studio-labs\//.test(url.pathname) ||
+                /^\/simulation-runtimes\//.test(url.pathname)),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'spectropy-teaching-runtimes',
+              cacheableResponse: { statuses: [0, 200] },
+              expiration: {
+                maxEntries: 300,
+                maxAgeSeconds: 30 * 24 * 60 * 60,
+              },
+            },
+          },
+          {
+            // Cache public visual teaching assets on demand, never authenticated
+            // or tenant-specific API responses.
+            urlPattern: ({ request, url }) =>
+              url.origin === self.location.origin &&
+              !url.pathname.startsWith('/api/') &&
+              ['image', 'audio', 'video', 'font'].includes(request.destination),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'spectropy-public-media',
+              cacheableResponse: { statuses: [0, 200] },
+              expiration: {
+                maxEntries: 200,
+                maxAgeSeconds: 14 * 24 * 60 * 60,
+              },
+              rangeRequests: true,
+            },
+          },
+        ],
       },
     }),
   ],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'src'),
+    },
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        // Give the single startup entry a distinct name so Workbox can
+        // precache it without also matching optional `index-*` feature chunks.
+        entryFileNames: 'assets/app-[hash].js',
+      },
     },
   },
   server: {

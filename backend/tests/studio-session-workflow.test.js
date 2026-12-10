@@ -1,9 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import pool from '../config/db.js';
 import { startSessionRevision, submitSession } from '../services/studioSessionWorkflow.service.js';
 
 const normalizedSql = (value) => String(value).replace(/\s+/g, ' ').trim().toLowerCase();
+
+test('workflow router is the only owner of the canonical Session publish endpoint', () => {
+  const releasesRoutes = readFileSync(new URL('../routes/studioReleases.routes.js', import.meta.url), 'utf8');
+  const workflowRoutes = readFileSync(new URL('../routes/studioSessionWorkflow.routes.js', import.meta.url), 'utf8');
+
+  assert.doesNotMatch(releasesRoutes, /['"]\/studio\/sessions\/:sessionId\/publish['"]/);
+  assert.match(releasesRoutes, /['"]\/studio\/sessions\/:sessionId\/releases['"]/);
+  assert.match(workflowRoutes, /router\.post\(['"]\/studio\/sessions\/:sessionId\/publish['"]/);
+});
 
 test('submitSession validates complete content and submits a draft session', async (t) => {
   const calls = [];

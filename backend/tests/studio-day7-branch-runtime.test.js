@@ -65,7 +65,7 @@ class MemoryDb {
     if (sql.includes('from school_memberships')) {
       return { rows: this.authorized ? [{ school_id: 44 }] : [] };
     }
-    if (sql.includes('from question_bank_school_assignments')) return { rows: [] };
+    if (sql.includes('from question_bank_school_assignments')) return { rows: this.authorized ? [{ ok: 1 }] : [] };
 
     if (sql.startsWith('insert into studio_branch_runs')) {
       const row = {

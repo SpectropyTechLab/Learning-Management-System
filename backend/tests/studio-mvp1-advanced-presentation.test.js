@@ -30,9 +30,19 @@ test('runtime HTML bridge forwards clicker input and completion without authorin
   assert.match(controller, /STUDIO_RUNTIME_FOCUS/);
   assert.match(controller, /STUDIO_RUNTIME_BLUR/);
   assert.match(controller, /STUDIO_RUNTIME_BOUNDARY/);
+  assert.match(controller, /STUDIO_RUNTIME_STATE/);
+  assert.match(controller, /STUDIO_RUNTIME_SEEK/);
+  assert.match(controller, /STUDIO_RUNTIME_SEEKED/);
+  assert.match(controller, /runtimeState/);
+  assert.match(controller, /\['step','maxs',false\]/);
+  assert.match(controller, /#bnx/);
+  assert.match(controller, /#bpr/);
   assert.match(controller, /event\.preventDefault\(\);event\.stopImmediatePropagation\(\)/);
   assert.match(controller, /STUDIO_RUNTIME_POINTER/);
   assert.match(controller, /spectropy:complete/);
+  const bridgeSource = controller.match(/const bridge = `<script data-spectropy-runtime-bridge>\(function\(\)\{([\s\S]*?)\}\)\(\);<\/script>`;/)?.[1];
+  assert.ok(bridgeSource, 'runtime bridge source should remain extractable');
+  assert.doesNotThrow(() => new Function(bridgeSource));
 });
 
 test('focused simulation owns clicker navigation until completion or boundary', () => {
@@ -43,6 +53,18 @@ test('focused simulation owns clicker navigation until completion or boundary', 
   assert.match(player, /runtimeWindow\.postMessage\(\{ source: 'spectropy-player', type: 'STUDIO_RUNTIME_COMMAND', direction: action \}/);
   assert.match(player, /data\.type === 'STUDIO_RUNTIME_BOUNDARY'/);
   assert.match(player, /clickerNavigationActionFromInput/);
+});
+
+test('one full-screen simulation automatically owns every navigation source until its boundary', () => {
+  const player = read('../../frontend/src/features/teaching-studio/StudioSessionPlayerPage.tsx');
+  const ownership = read('../../frontend/src/features/teaching-studio/components/studioSimulationNavigation.ts');
+  assert.match(ownership, /visibleElements\.length !== 1/);
+  assert.match(ownership, /fillsCanonicalCanvas/);
+  assert.match(player, /routeAutomaticSimulation\('next'\)/);
+  assert.match(player, /routeAutomaticSimulation\('previous'\)/);
+  assert.match(player, /enterAutomaticRuntimeAtEndRef/);
+  assert.match(player, /type: 'STUDIO_RUNTIME_SEEK', position: 'end'/);
+  assert.match(player, /event\.button !== 3 && event\.button !== 4/);
 });
 
 test('embedded object routes protect both author and published preview paths', () => {
@@ -71,7 +93,7 @@ test('transition authoring exposes enterprise timing, accessibility and playback
 test('clicker handles navigation, Zoom choices, media and every advertised teacher tool', () => {
   const player = read('../../frontend/src/features/teaching-studio/StudioSessionPlayerPage.tsx');
   const runtime = read('../../frontend/src/features/teaching-studio/components/studioClickerRuntime.ts');
-  for (const key of ['ArrowRight', 'PageDown', 'MediaTrackNext', 'ArrowLeft', 'PageUp', 'MediaTrackPrevious'])
+  for (const key of ['ArrowRight', 'PageDown', 'Space', 'Enter', 'BrowserForward', 'MediaTrackNext', 'ArrowLeft', 'PageUp', 'Backspace', 'BrowserBack', 'MediaTrackPrevious'])
     assert.match(runtime, new RegExp(key));
   assert.match(player, /toggleMediaPlayback/);
   assert.match(player, /zoomElements\[Number\(event\.key\) - 1\]/);

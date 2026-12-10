@@ -162,15 +162,15 @@ const programmeEbooks: Record<EbookProgrammeId, {
     programme: string;
     folder: string;
     accent: string;
-    books: Array<{ title: string; description: string; fileName: string }>;
+    books: Array<{ title: string; description: string; courseFolder: string }>;
 }> = {
     spark: {
         programme: 'Spark',
         folder: 'spark',
         accent: 'from-emerald-500 to-teal-700',
         books: [
-            { title: 'Concept Book', description: 'Focused concepts for the selected SCERT learning scope.', fileName: 'Spark_Concept_Book.pdf' },
-            { title: 'Student Workbook', description: 'Guided practice aligned with the Spark teaching sequence.', fileName: 'Spark_Workbook.pdf' },
+            { title: 'Concept Book', description: 'Focused concepts for the selected SCERT learning scope.', courseFolder: 'concept' },
+            { title: 'Student Workbook', description: 'Guided practice aligned with the Spark teaching sequence.', courseFolder: 'workbook' },
         ],
     },
     catalyst: {
@@ -178,8 +178,8 @@ const programmeEbooks: Record<EbookProgrammeId, {
         folder: 'catalyst',
         accent: 'from-cyan-500 to-blue-700',
         books: [
-            { title: 'Concept Book', description: 'School learning strengthened with measured advanced extension.', fileName: 'Catalyst_Concept_Book.pdf' },
-            { title: 'Student Workbook', description: 'Application practice mapped to the Catalyst pathway.', fileName: 'Catalyst_Workbook.pdf' },
+            { title: 'Concept Book', description: 'School learning strengthened with measured advanced extension.', courseFolder: 'concept' },
+            { title: 'Student Workbook', description: 'Application practice mapped to the Catalyst pathway.', courseFolder: 'workbook' },
         ],
     },
     'future-foundation': {
@@ -187,8 +187,8 @@ const programmeEbooks: Record<EbookProgrammeId, {
         folder: 'future-foundation',
         accent: 'from-violet-500 to-indigo-800',
         books: [
-            { title: 'Concept Book', description: 'Complete NCERT/SCERT concept development for structured learning.', fileName: 'Future_Foundation_Concept_Book.pdf' },
-            { title: 'Student Workbook', description: 'Progressive practice supporting complete curriculum mastery.', fileName: 'Future_Foundation_Workbook.pdf' },
+            { title: 'Concept Book', description: 'Complete NCERT/SCERT concept development for structured learning.', courseFolder: 'concept' },
+            { title: 'Student Workbook', description: 'Progressive practice supporting complete curriculum mastery.', courseFolder: 'workbook' },
         ],
     },
     maestro: {
@@ -196,8 +196,8 @@ const programmeEbooks: Record<EbookProgrammeId, {
         folder: 'maestro',
         accent: 'from-amber-500 to-orange-700',
         books: [
-            { title: 'Concept Book', description: 'Advanced concepts and disciplined problem-solving methods.', fileName: 'Maestro_Concept_Book.pdf' },
-            { title: 'Student Workbook', description: 'Higher-order practice for the Maestro academic pathway.', fileName: 'Maestro_Workbook.pdf' },
+            { title: 'Concept Book', description: 'Advanced concepts and disciplined problem-solving methods.', courseFolder: 'concept' },
+            { title: 'Student Workbook', description: 'Higher-order practice for the Maestro academic pathway.', courseFolder: 'workbook' },
         ],
     },
 };
@@ -209,18 +209,18 @@ const ProgrammeEbookShelf = ({ programmeId }: { programmeId: EbookProgrammeId })
         <section className="mx-auto w-full max-w-6xl overflow-hidden rounded-[2rem] border border-blue-100 bg-white p-5 shadow-xl shadow-blue-950/5 sm:p-7">
             <div>
                 <div>
-                    <div className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#0b2b5d]">Programme e-books</div>
+                    <div className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#0b2b5d]">Programme learning materials</div>
                     <h2 className="mt-2 text-2xl font-black text-slate-950 sm:text-3xl">Explore the {shelf.programme} learning materials</h2>
-                    <p className="mt-2 max-w-2xl text-sm font-medium leading-6 text-slate-600">Open a sample concept book or workbook to review the programme’s learning structure and content quality.</p>
+                    <p className="mt-2 max-w-2xl text-sm font-medium leading-6 text-slate-600">Open the {shelf.programme} concept book or workbook to explore its learning content.</p>
                 </div>
             </div>
 
             <div className="mt-6 grid gap-5 md:grid-cols-2">
                 {shelf.books.map((book, index) => {
-                    const href = `/landing-proof/programme-ebooks/${shelf.folder}/${book.fileName}`;
+                    const href = `/landing-proof/programme-ebooks/${shelf.folder}/${book.courseFolder}/index.html`;
                     return (
                         <a
-                            key={book.fileName}
+                            key={book.courseFolder}
                             href={href}
                             target="_blank"
                             rel="noreferrer"
@@ -235,7 +235,7 @@ const ProgrammeEbookShelf = ({ programmeId }: { programmeId: EbookProgrammeId })
                                 <motion.div className="absolute -bottom-8 -right-8 h-24 w-24 rounded-full border border-white/20" animate={{ scale: [0.9, 1.08, 0.9] }} transition={{ duration: 4 + index, repeat: Infinity, ease: 'easeInOut' }} />
                             </div>
                             <div className="flex flex-col justify-center p-5">
-                                <div className="text-xs font-extrabold uppercase tracking-[0.16em] text-blue-700">E-book {String(index + 1).padStart(2, '0')}</div>
+                                <div className="text-xs font-extrabold uppercase tracking-[0.16em] text-blue-700">SCORM course {String(index + 1).padStart(2, '0')}</div>
                                 <h3 className="mt-2 text-xl font-black text-slate-950">{book.title}</h3>
                                 <p className="mt-2 text-sm font-medium leading-6 text-slate-600">{book.description}</p>
                             </div>

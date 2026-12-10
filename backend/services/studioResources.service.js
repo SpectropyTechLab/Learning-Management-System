@@ -226,6 +226,7 @@ const prepareVersionUpload = async ({ resourceType, body, file }) => {
           ? [{ path: inspection.entryPoint, size: file.buffer.length, mime_type: 'text/html' }]
           : runtimeFiles,
         dependencies: inspection.dependencies,
+        ...(inspection.simulationNavigation ? { simulation_navigation: inspection.simulationNavigation } : {}),
         file_count: inspection.kind === 'single_html' ? 1 : runtimeFiles.length,
         extracted_size: inspection.extractedSize,
         ...(inspection.scorm ? { scorm: inspection.scorm } : {}),

@@ -23,6 +23,7 @@ import {
   Network,
   Presentation,
   School,
+  Scale,
   Sparkles,
   TabletSmartphone,
   Target,
@@ -33,7 +34,6 @@ import {
   landingProofAssets,
   programmes,
   proofProducts,
-  schoolSolutions,
   serviceGroups,
   type ProgrammeDetail,
 } from './landingContent';
@@ -207,114 +207,34 @@ export const AcademicCycleHeroVisual = () => {
 };
 
 export const SchoolSolutionsJourney = () => {
-  const reduceMotion = useReducedMotion();
-  const [activeIndex, setActiveIndex] = useState(0);
-  const active = schoolSolutions[activeIndex];
+  const frameRef = React.useRef<HTMLIFrameElement>(null);
+  const [frameHeight, setFrameHeight] = useState(640);
+
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.source !== frameRef.current?.contentWindow) return;
+      const data = event.data as { type?: string; height?: number } | null;
+      if (data?.type !== 'spectropy-learning-ecosystem-height' || typeof data.height !== 'number') return;
+      if (!Number.isFinite(data.height) || data.height < 200 || data.height > 3000) return;
+      setFrameHeight(Math.ceil(data.height));
+    };
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, []);
 
   return (
-    <section id="solutions" className="landing-cinematic-section landing-viewport-section relative overflow-hidden bg-white py-12 text-slate-950 lg:py-6 xl:py-8">
-      <div className="pointer-events-none absolute -left-56 top-20 h-[34rem] w-[34rem] rounded-full border border-cyan-200/35 shadow-[0_0_110px_rgba(34,211,238,.10)]" />
-      <div className="pointer-events-none absolute -right-56 -top-40 h-[38rem] w-[38rem] rounded-full border border-blue-200/45 shadow-[0_0_120px_rgba(59,130,246,.12)]" />
-      <div className="pointer-events-none absolute inset-0 opacity-[0.22] [background-image:linear-gradient(rgba(37,99,235,.10)_1px,transparent_1px),linear-gradient(90deg,rgba(37,99,235,.10)_1px,transparent_1px)] [background-size:68px_68px] [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" />
-
-      <div className="landing-section-frame container relative mx-auto px-4 sm:px-6">
-        <SectionHeading
-          eyebrow="Problems schools need solved"
-          title="Every challenge connects to an academic action"
-          description="Spectropy brings curriculum, teaching support, assessment and intelligence into one continuous improvement system."
-        />
-
-        <div className="mx-auto grid max-w-7xl items-stretch gap-5 lg:grid-cols-2 lg:gap-4">
-          <div className="relative rounded-[2rem] border border-slate-200 bg-white p-3 shadow-xl shadow-slate-900/5 backdrop-blur-xl sm:p-4 lg:h-[clamp(32rem,61vh,36rem)]">
-            <div className="pointer-events-none absolute bottom-8 left-[2.05rem] top-8 hidden w-px bg-gradient-to-b from-cyan-400/70 via-blue-200/60 to-[#0b2b5d]/30 lg:block" />
-            <div className="grid h-full auto-rows-fr gap-2 sm:grid-cols-2 lg:grid-rows-4">
-            {schoolSolutions.map((item, index) => (
-              <button
-                key={item.challenge}
-                type="button"
-                onClick={() => setActiveIndex(index)}
-                aria-pressed={activeIndex === index}
-                className={`group relative grid min-h-[6.25rem] grid-rows-[3.5rem_1fr] overflow-hidden rounded-2xl border text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 lg:min-h-0 ${
-                  activeIndex === index
-                    ? 'border-[#0b2b5d] bg-[#0b2b5d] text-white shadow-[0_12px_34px_-18px_rgba(11,43,93,.65)]'
-                    : 'border-slate-200 bg-white text-slate-700 hover:-translate-y-0.5 hover:border-blue-200 hover:bg-blue-50 hover:text-[#0b2b5d]'
-                }`}
-              >
-                <span className={`absolute left-2 top-2 z-20 flex h-7 w-7 items-center justify-center rounded-full border text-[11px] font-extrabold backdrop-blur ${activeIndex === index ? 'border-cyan-200 bg-cyan-300 text-blue-950' : 'border-blue-100 bg-white/90 text-[#0b2b5d]'}`}>
-                  {String(index + 1).padStart(2, '0')}
-                </span>
-                <span className="relative block h-full overflow-hidden border-b border-white/10">
-                  <img src={item.image} alt="" aria-hidden="true" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110" />
-                  <span className="absolute inset-0 bg-gradient-to-t from-slate-950/70 to-transparent" />
-                </span>
-                <span className="flex items-center px-3 py-2 text-xs font-bold leading-4 sm:text-[13px]">{item.challenge}</span>
-              </button>
-            ))}
-            </div>
-          </div>
-
-          <div className="relative min-h-[34rem] overflow-hidden rounded-[2rem] border border-cyan-300/20 bg-slate-950 text-white shadow-[0_34px_90px_-30px_rgba(0,0,0,.95)] lg:h-[clamp(32rem,61vh,36rem)] lg:min-h-0">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={active.challenge}
-                className="absolute inset-0"
-                initial={reduceMotion ? false : { opacity: 0, scale: 1.025 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={reduceMotion ? undefined : { opacity: 0, scale: 0.99 }}
-                transition={{ duration: 0.5, ease }}
-              >
-                <img src={active.image} alt={active.imageAlt} className="h-full w-full object-cover" />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#061426] via-[#061426]/75 to-slate-950/5" />
-                <div className="absolute inset-0 bg-gradient-to-r from-[#061426]/40 via-transparent to-blue-950/15" />
-              </motion.div>
-            </AnimatePresence>
-
-            <div className="relative flex min-h-[34rem] flex-col justify-end p-5 sm:p-7 lg:h-full lg:min-h-0 lg:p-6 xl:p-8">
-              <div className="mb-auto flex items-center justify-between gap-4">
-                <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/20 bg-slate-950/60 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-cyan-200 backdrop-blur-xl">
-                  <School className="h-4 w-4" aria-hidden="true" />
-                  Challenge {String(activeIndex + 1).padStart(2, '0')} of {String(schoolSolutions.length).padStart(2, '0')}
-                </div>
-                <div className="hidden items-center gap-1.5 sm:flex" aria-hidden="true">
-                  {schoolSolutions.map((item, index) => (
-                    <span key={item.challenge} className={`h-1.5 rounded-full transition-all duration-300 ${index === activeIndex ? 'w-7 bg-cyan-300' : 'w-1.5 bg-white/35'}`} />
-                  ))}
-                </div>
-              </div>
-
-              <motion.div
-                key={`${active.challenge}-content`}
-                initial={reduceMotion ? false : { opacity: 0, y: 18 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.42, delay: 0.08, ease }}
-              >
-                <h3 className="max-w-3xl text-3xl font-extrabold leading-[1.08] tracking-tight lg:text-4xl xl:text-5xl">{active.challenge}</h3>
-
-                <div className="my-4 h-px bg-gradient-to-r from-cyan-300 via-blue-500/60 to-transparent xl:my-5" />
-
-                <div className="rounded-2xl border border-cyan-300/20 bg-blue-950/65 p-4 shadow-xl backdrop-blur-xl xl:p-5">
-                  <div className="text-xs font-bold uppercase tracking-[0.18em] text-cyan-300">Spectropy solution</div>
-                  <p className="mt-2 text-base font-bold leading-6 text-white xl:text-lg xl:leading-7">{active.solution}</p>
-                </div>
-
-                <div className="mt-3 flex items-center gap-3 rounded-2xl bg-white p-3.5 text-slate-800 shadow-2xl xl:mt-4 xl:p-4">
-                  <div className="shrink-0 rounded-full bg-emerald-100 p-2.5 text-emerald-700">
-                    <Check className="h-5 w-5" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-bold uppercase tracking-[0.15em] text-emerald-700">Academic impact</div>
-                    <p className="mt-1 text-sm font-semibold leading-6">{active.outcome}</p>
-                  </div>
-                </div>
-              </motion.div>
-            </div>
-          </div>
-        </div>
-      </div>
+    <section id="solutions" className="landing-cinematic-section bg-white text-slate-950">
+      <iframe
+        ref={frameRef}
+        title="Problems schools need solved: an animated learning cycle"
+        src="/landing-proof/spectropy-learning-ecosystem.html"
+        loading="lazy"
+        className="block w-full border-0"
+        style={{ height: frameHeight }}
+      />
     </section>
   );
 };
-
 type ServiceVisualStageProps = {
   active: (typeof serviceGroups)[number];
 };
