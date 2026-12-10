@@ -51,6 +51,11 @@ export default defineConfig({
         navigateFallbackDenylist: [
           /^\/studio-labs\//,
           /^\/simulation-runtimes\//,
+          // Landing-page proof material is intentionally served as standalone
+          // SCORM/flipbook content. Letting the SPA navigation fallback handle
+          // these URLs opens the LMS shell instead of the requested resource.
+          /^\/landing-proof\//,
+          /^\/IIT_Foundation_Analysis_MH2662\.pdf$/,
         ],
         runtimeCaching: [
           {
