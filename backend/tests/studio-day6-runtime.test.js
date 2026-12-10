@@ -31,6 +31,18 @@ const zipFile = (entries) => {
   };
 };
 
+const stepManifest = (entryPoint = 'index.html') => JSON.stringify({
+  schema: 'spectropy.simulation-package.v1',
+  version: 1,
+  entry_point: entryPoint,
+  runtime: { protocol: 'spectropy.simulation', version: 1 },
+  navigation: {
+    mode: 'step',
+    capabilities: ['next', 'previous', 'end', 'state', 'acknowledged-commands'],
+    state_persistence: 'in-memory',
+  },
+});
+
 test('browser ZIP inspection finds entry point and verifies local dependencies', () => {
   const inspection = inspectRuntimePackage({
     resourceType: 'zip',
@@ -83,6 +95,57 @@ test('single HTML inspection accepts approved CDN dependencies', () => {
   });
   assert.equal(inspection.kind, 'single_html');
   assert.deepEqual(inspection.dependencies, []);
+});
+
+test('single HTML inspection classifies undeclared legacy packages without blocking upload', () => {
+  const inspection = inspectRuntimePackage({ resourceType: 'simulation', file: htmlFile('<h1>Legacy simulation</h1>') });
+  assert.equal(inspection.simulationNavigation.status, 'legacy');
+  assert.equal(inspection.simulationNavigation.manifest, null);
+});
+
+test('single HTML inspection validates an embedded Spectropy navigation manifest', () => {
+  const embedded = `<script id="spectropy-simulation-manifest" type="application/json">${stepManifest()}</script><h1>Simulation</h1>`;
+  const inspection = inspectRuntimePackage({ resourceType: 'simulation', file: htmlFile(embedded) });
+  assert.equal(inspection.simulationNavigation.status, 'declared');
+  assert.equal(inspection.simulationNavigation.manifest.runtime.protocol, 'spectropy.simulation');
+  assert.deepEqual(inspection.simulationNavigation.manifest.navigation.capabilities, [
+    'acknowledged-commands', 'end', 'next', 'previous', 'state',
+  ]);
+});
+
+test('browser ZIP inspection validates its package manifest against the selected entry point', () => {
+  const inspection = inspectRuntimePackage({
+    resourceType: 'simulation',
+    file: zipFile([
+      ['index.html', '<h1>Simulation</h1>'],
+      ['spectropy-simulation.json', stepManifest()],
+    ]),
+  });
+  assert.equal(inspection.simulationNavigation.status, 'declared');
+  assert.equal(inspection.simulationNavigation.manifest.entry_point, 'index.html');
+
+  assert.throws(
+    () => inspectRuntimePackage({
+      resourceType: 'simulation',
+      file: zipFile([
+        ['index.html', '<h1>Simulation</h1>'],
+        ['spectropy-simulation.json', stepManifest('other.html')],
+      ]),
+    }),
+    (error) => error?.code === 'SIMULATION_MANIFEST_ENTRY_MISMATCH',
+  );
+});
+
+test('step package manifests cannot claim incomplete navigation support', () => {
+  const incomplete = JSON.parse(stepManifest());
+  incomplete.navigation.capabilities = ['next', 'previous'];
+  assert.throws(
+    () => inspectRuntimePackage({
+      resourceType: 'simulation',
+      file: htmlFile(`<script id="spectropy-simulation-manifest" type="application/json">${JSON.stringify(incomplete)}</script>`),
+    }),
+    (error) => error?.code === 'SIMULATION_MANIFEST_CAPABILITIES_MISSING',
+  );
 });
 
 test('single HTML inspection rejects unapproved external script dependencies', () => {
@@ -149,6 +212,7 @@ test('ZIP Resource creation stores the original and immutable runtime assets', a
   assert.equal(insertedVersionParams[11], 'index.html');
   const metadata = JSON.parse(insertedVersionParams[12]);
   assert.equal(metadata.runtime.kind, 'browser_zip');
+  assert.equal(metadata.runtime.simulation_navigation.status, 'legacy');
   assert.equal(metadata.runtime.file_count, 2);
   assert.equal(metadata.runtime.dependencies[0], 'style.css');
 });

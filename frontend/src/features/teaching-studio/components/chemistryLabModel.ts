@@ -51,6 +51,9 @@ export const loadChemistryLabCatalog = () => {
   catalogPromise ||= fetch('/studio-labs/chemistry/chemistry-lab-catalog.json').then((response) => {
     if (!response.ok) throw new Error('Unable to load the Chemistry Lab catalogue.');
     return response.json() as Promise<ChemistryLabCatalog>;
+  }).catch((error) => {
+    catalogPromise = null;
+    throw error;
   });
   return catalogPromise;
 };

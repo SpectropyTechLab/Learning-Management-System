@@ -86,12 +86,6 @@ router.get(
   downloadPublishedSessionPlan,
 );
 
-router.post(
-  '/studio/sessions/:sessionId/publish',
-  requireRole(['super_admin', 'content_authorizer']),
-  publishSessionRelease
-);
-
 router.get(
   '/studio/sessions/:sessionId/player-preview',
   requireRole(['super_admin', 'content_authorizer']),

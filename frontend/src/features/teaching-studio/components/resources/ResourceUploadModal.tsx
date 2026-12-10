@@ -248,6 +248,7 @@ export default function ResourceUploadModal({
               <UploadCloud className="mx-auto text-blue-800" size={34} />
               <span className="mt-3 block font-semibold text-slate-800">{file ? file.name : 'Choose a Resource file'}</span>
               <span className="mt-1 block text-sm text-slate-600">Supported: {getResourceFormat(effectiveType).short}</span>
+              {effectiveType === 'simulation' ? <span className="mt-2 block text-xs leading-5 text-slate-500">For LMS controlled step navigation, include a Spectropy simulation manifest and implement its declared runtime capabilities. Files without one remain legacy simulations.</span> : null}
               <span className="mt-0.5 block text-xs text-slate-500">Maximum file size: 250 MB</span>
               <input type="file" accept={accept} onChange={(event) => setFile(event.target.files?.[0] || null)} className="sr-only" />
             </label>

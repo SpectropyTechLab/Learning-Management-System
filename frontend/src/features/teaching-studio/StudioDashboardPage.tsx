@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, ChevronDown, ChevronRight, Search, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { getApiErrorDetails } from '@/lib/api';
@@ -6,6 +6,7 @@ import { listPublishedStudioSessions } from './api/studioDashboardApi';
 import type { PublishedStudioSession } from './api/studioDashboardApi';
 import StudioShell from './components/StudioShell';
 import { useAuth } from '@/features/auth/hooks/useAuth';
+import { createTokenScopedRequestCoordinator } from '@/features/auth/hooks/tokenScopedRequest';
 
 type ChapterGroup = {
   key: string;
@@ -31,7 +32,7 @@ const formatSessionTitle = (title: string) => title.replace(/_/g, ' ').replace(/
 
 export default function StudioDashboardPage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const isAuthor = user?.role === 'super_admin' || user?.role === 'content_authorizer';
   const [published, setPublished] = useState<PublishedStudioSession[]>([]);
   const [loading, setLoading] = useState(true);
@@ -42,13 +43,39 @@ export default function StudioDashboardPage() {
   const [subjectFilter, setSubjectFilter] = useState('');
   const [chapterFilter, setChapterFilter] = useState('');
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set());
+  const [requestVersion, setRequestVersion] = useState(0);
+  const publishedRequestCoordinatorRef = useRef<ReturnType<typeof createTokenScopedRequestCoordinator> | null>(null);
+  if (!publishedRequestCoordinatorRef.current) {
+    publishedRequestCoordinatorRef.current = createTokenScopedRequestCoordinator();
+  }
+  const authKey = `${token ?? 'cookie'}:${user?.id ?? 'anonymous'}:${user?.client_id ?? 'global'}:${user?.role ?? 'unknown'}`;
+
+  const loadPublishedSessions = useCallback(
+    () => publishedRequestCoordinatorRef.current!.run(
+      authKey,
+      async () => listPublishedStudioSessions(),
+    ),
+    [authKey],
+  );
 
   useEffect(() => {
-    listPublishedStudioSessions()
-      .then(setPublished)
-      .catch((requestError) => setError(getApiErrorDetails(requestError).message))
-      .finally(() => setLoading(false));
-  }, []);
+    let active = true;
+    setLoading(true);
+    setError('');
+    void loadPublishedSessions()
+      .then((sessions) => {
+        if (active) setPublished(sessions);
+      })
+      .catch((requestError) => {
+        if (active) setError(getApiErrorDetails(requestError).message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [loadPublishedSessions, requestVersion]);
 
   const programs = useMemo(() => {
     const unique = new Map<number, string>();
@@ -213,7 +240,7 @@ export default function StudioDashboardPage() {
       </div>}
 
       {loading && <div className="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-slate-500">Loading published content…</div>}
-      {!loading && error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>}
+      {!loading && error && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"><span>{error}</span><button type="button" onClick={() => setRequestVersion((version) => version + 1)} className="rounded-lg border border-red-300 bg-white px-3 py-1.5 font-semibold text-red-800 hover:bg-red-100">Retry</button></div>}
       {!loading && !error && published.length === 0 && <div className="rounded-xl border border-dashed border-gray-300 bg-white p-10 text-center"><BookOpen className="mx-auto h-8 w-8 text-slate-400" /><p className="mt-3 font-medium text-slate-700">No published Chapter content yet</p><p className="mt-1 text-sm text-slate-500">Published Sessions will appear here automatically.</p></div>}
       {!loading && !error && published.length > 0 && groupedSessions.length === 0 && <div className="rounded-xl border border-dashed border-gray-300 bg-white p-10 text-center"><Search className="mx-auto h-7 w-7 text-slate-400" /><p className="mt-3 font-medium text-slate-700">No Sessions match these filters</p><p className="mt-1 text-sm text-slate-500">Try another search or clear the selected filters.</p><button type="button" onClick={clearFilters} className="mt-4 rounded-lg bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">Clear filters</button></div>}
       {!loading && !error && groupedSessions.length > 0 && <div className="space-y-3">

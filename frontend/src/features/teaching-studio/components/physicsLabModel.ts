@@ -87,6 +87,10 @@ export const loadPhysicsLabCatalog = () => {
     .then((response) => {
       if (!response.ok) throw new Error('Unable to load the Physics Lab catalogue.');
       return response.json() as Promise<PhysicsLabCatalog>;
+    })
+    .catch((error) => {
+      catalogPromise = null;
+      throw error;
     });
   return catalogPromise;
 };

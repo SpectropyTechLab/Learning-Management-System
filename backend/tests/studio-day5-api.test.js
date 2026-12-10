@@ -190,9 +190,11 @@ test('screen save persists editable drawing data and Resource bindings in one tr
   assert.equal(result.session_revision_no, 7);
   assert.deepEqual(result.elements[0].content.drawing.strokes[0].points[1], [3, 4]);
   assert.ok(calls.some(({ sql }) => sql.startsWith('insert into resource_mappings')));
-  assert.ok(calls.some(({ sql, params }) => sql.startsWith('insert into screen_elements') && params[1] === 'text-overflow' && JSON.parse(params[5]).height === 720));
-  const savedAnimatedElement = calls.find(({ sql, params }) => sql.startsWith('insert into screen_elements') && params[1] === 'text-overflow');
-  assert.deepEqual(JSON.parse(savedAnimatedElement.params[4]).animation.effects[0], {
+  const savedElementBatch = calls.find(({ sql }) => sql.startsWith('insert into screen_elements'));
+  const savedAnimatedElement = JSON.parse(savedElementBatch.params[1])
+    .find((element) => element.element_key === 'text-overflow');
+  assert.equal(savedAnimatedElement.position_json.height, 720);
+  assert.deepEqual(savedAnimatedElement.content_json.animation.effects[0], {
     id: 'animation-persistence-check', effect: 'fly-in', direction: 'bottom-left',
     start: 'with-previous', duration: 1.2, delay: 0.3, repeat: 2,
     afterAnimation: 'dim', afterAnimationColor: '#64748b',
@@ -329,7 +331,10 @@ test('Screen save accepts element geometry outside the master canvas', async (t)
     },
   });
   assert.equal(result.elements[0].position.x, 1800);
-  assert.ok(calls.some(({ sql, params }) => sql.startsWith('insert into screen_elements') && JSON.parse(params[5]).width === 300));
+  const savedElements = JSON.parse(
+    calls.find(({ sql }) => sql.startsWith('insert into screen_elements')).params[1],
+  );
+  assert.equal(savedElements[0].position_json.width, 300);
 });
 
 test('Screen save rejects executable markup inside rich text', async (t) => {

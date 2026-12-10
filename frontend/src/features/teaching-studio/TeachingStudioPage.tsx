@@ -338,6 +338,7 @@ type QuickStartLab = {
   versionId: number;
   project: PhysicsLabProject | ChemistryLabProject | MathematicsLabProject | BiologyLabProject;
 };
+type LabSubject = 'physics' | 'chemistry' | 'mathematics' | 'biology';
 
 type SimulationIconMetadata = {
   query: string;
@@ -681,13 +682,15 @@ export default function TeachingStudioPage() {
     null,
   );
   const [biologyLabCatalog, setBiologyLabCatalog] = useState<BiologyLabCatalog | null>(null);
-  const [labRibbonSubject, setLabRibbonSubject] = useState<
-    'physics' | 'chemistry' | 'mathematics' | 'biology'
-  >('physics');
+  const [labRibbonSubject, setLabRibbonSubject] = useState<LabSubject>('physics');
   const [physicsLabClassFilter, setPhysicsLabClassFilter] = useState<number | 'all'>('all');
   const [physicsLabTopicFilter, setPhysicsLabTopicFilter] = useState('all');
   const [labRibbonPage, setLabRibbonPage] = useState(0);
   const [quickStartLabs, setQuickStartLabs] = useState<QuickStartLab[]>([]);
+  const [labCatalogLoading, setLabCatalogLoading] = useState<Partial<Record<LabSubject, boolean>>>({});
+  const [labCatalogErrors, setLabCatalogErrors] = useState<Partial<Record<LabSubject, string>>>({});
+  const labCatalogLoadedRef = useRef<Partial<Record<LabSubject, boolean>>>({});
+  const labCatalogRequestRef = useRef<Partial<Record<LabSubject, Promise<void>>>>({});
   const [physicsLabSaving, setPhysicsLabSaving] = useState(false);
   const [activityStudio, setActivityStudio] = useState<{
     initialType?: ActivityType;
@@ -715,6 +718,8 @@ export default function TeachingStudioPage() {
   }, []);
   useEffect(() => {
     let active = true;
+    setQuickStartSimulations([]);
+    setQuickStartLabs([]);
     void listStudioResources({ resourceType: 'simulation' })
       .then(async (resources) => {
         if (!active) return;
@@ -760,30 +765,7 @@ export default function TeachingStudioPage() {
         ).filter((entry): entry is QuickStartSimulation => Boolean(entry));
         if (!active) return;
         setQuickStartSimulations(entries);
-      })
-      .catch(() => {
-        if (active) setQuickStartSimulations([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-  useEffect(() => {
-    let active = true;
-    void Promise.all([
-      loadPhysicsLabCatalog(),
-      loadChemistryLabCatalog(),
-      loadMathematicsLabCatalog(),
-      loadBiologyLabCatalog(),
-      listStudioResources({ resourceType: 'simulation' }),
-    ])
-      .then(([catalog, chemistryCatalog, mathematicsCatalog, biologyCatalog, resources]) => {
-        if (!active) return;
-        setPhysicsLabCatalog(catalog);
-        setChemistryLabCatalog(chemistryCatalog);
-        setMathematicsLabCatalog(mathematicsCatalog);
-        setBiologyLabCatalog(biologyCatalog);
-        const entries = resources.flatMap((resource): QuickStartLab[] => {
+        const labEntries = resources.flatMap((resource): QuickStartLab[] => {
           const version = resource.latest_version;
           const authoring = version?.metadata_json?.authoring;
           if (
@@ -822,15 +804,54 @@ export default function TeachingStudioPage() {
             return [];
           }
         });
-        setQuickStartLabs(entries);
+        if (active) setQuickStartLabs(labEntries);
       })
       .catch(() => {
-        if (active) setQuickStartLabs([]);
+        if (active) {
+          setQuickStartSimulations([]);
+          setQuickStartLabs([]);
+        }
       });
     return () => {
       active = false;
     };
+  }, [sessionId]);
+
+  const ensureLabCatalog = useCallback((subject: LabSubject, force = false) => {
+    if (!force && labCatalogLoadedRef.current[subject]) return Promise.resolve();
+    const pending = labCatalogRequestRef.current[subject];
+    if (pending) return pending;
+
+    setLabCatalogLoading((current) => ({ ...current, [subject]: true }));
+    setLabCatalogErrors((current) => ({ ...current, [subject]: undefined }));
+    const request = (subject === 'chemistry'
+      ? loadChemistryLabCatalog().then(setChemistryLabCatalog)
+      : subject === 'mathematics'
+        ? loadMathematicsLabCatalog().then(setMathematicsLabCatalog)
+        : subject === 'biology'
+          ? loadBiologyLabCatalog().then(setBiologyLabCatalog)
+          : loadPhysicsLabCatalog().then(setPhysicsLabCatalog))
+      .then(() => {
+        labCatalogLoadedRef.current[subject] = true;
+      })
+      .catch((error: unknown) => {
+        labCatalogLoadedRef.current[subject] = false;
+        setLabCatalogErrors((current) => ({
+          ...current,
+          [subject]: error instanceof Error ? error.message : 'Unable to load this Lab catalogue.',
+        }));
+      })
+      .finally(() => {
+        delete labCatalogRequestRef.current[subject];
+        setLabCatalogLoading((current) => ({ ...current, [subject]: false }));
+      });
+    labCatalogRequestRef.current[subject] = request;
+    return request;
   }, []);
+
+  useEffect(() => {
+    if (activeRibbonTab === 'lab') void ensureLabCatalog(labRibbonSubject);
+  }, [activeRibbonTab, ensureLabCatalog, labRibbonSubject]);
   const [ribbonCollapsed, setRibbonCollapsed] = useState(false);
   const [selectedLayoutSlotId, setSelectedLayoutSlotId] = useState<string | null>(null);
   const inlineEquationCaretRef = useRef<{ elementId: string; offset: number } | null>(null);
@@ -4899,7 +4920,9 @@ export default function TeachingStudioPage() {
         setSaveStatus('pending');
       }
       if (source === 'manual') toast.success('Screen saved.');
-      void loadWorkflow();
+      // Saving an ordinary Draft cannot change workflow status. Rejected saves
+      // do return the Session to Draft, and a missing status should be retried.
+      if (!workflowStatus || workflowStatus.status !== 'draft') void loadWorkflow();
       return !changedWhileSaving;
     } catch (requestError) {
       await handleScreenSaveFailure(requestError, draft);
@@ -7808,6 +7831,25 @@ export default function TeachingStudioPage() {
                 className="flex w-[44rem] min-w-[44rem] items-center gap-0.5"
                 aria-label="Lab templates"
               >
+                {labCatalogLoading[labRibbonSubject] ? (
+                  <div className="flex h-12 items-center gap-2 px-3 text-xs font-semibold text-slate-600">
+                    <LoaderCircle size={15} className="animate-spin" aria-hidden="true" />
+                    Loading {labRibbonSubject} Labs…
+                  </div>
+                ) : labCatalogErrors[labRibbonSubject] ? (
+                  <div className="flex h-12 items-center gap-2 px-2 text-xs text-rose-700">
+                    <span className="max-w-52 truncate" title={labCatalogErrors[labRibbonSubject]}>
+                      Lab catalogue unavailable.
+                    </span>
+                    <button
+                      type="button"
+                      className="rounded border border-rose-300 bg-white px-2 py-1 font-semibold hover:bg-rose-50"
+                      onClick={() => void ensureLabCatalog(labRibbonSubject, true)}
+                    >
+                      Retry
+                    </button>
+                  </div>
+                ) : null}
                 {labRibbonPageCount > 1 ? (
                   <div className="mr-0.5 flex h-12 w-5 shrink-0 flex-col overflow-hidden rounded border border-slate-300 bg-white">
                     <button
