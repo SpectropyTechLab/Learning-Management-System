@@ -72,7 +72,6 @@ const loadRelease = async (db, releaseId, { lock = false } = {}) => {
 const assertTeacherReleaseAccess = async (db, release, user) => {
   const session = release.manifest_json?.session || {};
   const programId = Number(session.program_id);
-  const programSchoolId = Number(session.program_school_id);
   if (!Number.isInteger(programId)) {
     fail('Published Session access metadata is incomplete', 409, 'RELEASE_ACCESS_METADATA_INCOMPLETE');
   }
@@ -82,7 +81,6 @@ const assertTeacherReleaseAccess = async (db, release, user) => {
     [user.id],
   );
   const schoolIds = membership.rows.map((row) => Number(row.school_id)).filter(Number.isInteger);
-  if (Number.isInteger(programSchoolId) && schoolIds.includes(programSchoolId)) return;
   if (schoolIds.length > 0) {
     const assignment = await db.query(
       `SELECT 1 FROM question_bank_school_assignments

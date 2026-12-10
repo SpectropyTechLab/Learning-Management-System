@@ -1,9 +1,8 @@
 import { query as dbQuery } from '../repositories/db.repository.js';
 import { getEnabledProgramIdsIfFeatureEnabled } from './moduleEntitlements.service.js';
+import { loadSchoolMembershipContext } from './schoolMembershipContext.service.js';
 
 const PLATFORM_OWNER_CLIENT_ID = 17;
-const SCHOOL_OWNER_ROLE_SCOPES = ['school_owner', 'admin'];
-const TEACHER_ROLE_SCOPES = ['teacher'];
 
 const isSuperAdmin = (role) => role === 'super_admin';
 const isContentAuthorizer = (role) => role === 'content_authorizer';
@@ -20,22 +19,6 @@ const hasPermission = (permissions, permission, role = null) => {
   if (permissions instanceof Set) return permissions.has(permission);
   if (Array.isArray(permissions)) return permissions.includes(permission);
   return false;
-};
-
-const fetchSchoolIdsForUser = async (user) => {
-  if (!isSchoolUser(user?.role)) return [];
-  const roleScopes = user.role === 'teacher' ? TEACHER_ROLE_SCOPES : SCHOOL_OWNER_ROLE_SCOPES;
-  const result = await dbQuery(
-    `
-    SELECT DISTINCT school_id
-    FROM school_memberships
-    WHERE user_id = $1
-      AND status = 'active'
-      AND role_scope = ANY($2::text[])
-    `,
-    [user.id, roleScopes]
-  );
-  return result.rows.map((row) => Number(row.school_id)).filter(Number.isInteger);
 };
 
 const hasAssignedCourse = async (schoolIds) => {
@@ -89,7 +72,7 @@ const hasClientFeature = async (moduleKey, clientId) => {
   return ids.length > 0;
 };
 
-export const resolveModuleVisibility = async ({ user, permissions }) => {
+export const resolveModuleVisibility = async ({ user, permissions, schoolMembershipContext }) => {
   const canReadCourses = hasPermission(permissions, 'courses.read', user?.role);
   const canReadQuestions = hasPermission(permissions, 'questions.read', user?.role);
   const canReadExams = hasPermission(permissions, 'exams.read', user?.role);
@@ -116,7 +99,8 @@ export const resolveModuleVisibility = async ({ user, permissions }) => {
   }
 
   if (isSchoolUser(user?.role)) {
-    const schoolIds = await fetchSchoolIdsForUser(user);
+    const context = schoolMembershipContext ?? await loadSchoolMembershipContext(user);
+    const schoolIds = context.moduleSchoolIds;
     const [courses, questionBank, exams] = await Promise.all([
       canReadCourses ? hasAssignedCourse(schoolIds) : Promise.resolve(false),
       canReadQuestions ? hasAssignedQuestionBankProgram(schoolIds) : Promise.resolve(false),

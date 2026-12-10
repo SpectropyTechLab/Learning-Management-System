@@ -280,53 +280,59 @@ export const attachClientContext = (req, res, next) => {
   next();
 };
 
-export const loadPermissions = async (req, res, next) => {
-  const role = normalizeRole(req.user?.role);
-  if (!role) return res.status(401).json({ error: 'Unauthorized' });
+export const resolvePermissionsForUser = async ({ user, clientId = user?.client_id ?? null }) => {
+  const role = normalizeRole(user?.role);
+  const userId = user?.id;
+  if (!role || !userId) {
+    throw new Error('Authenticated user is required to resolve permissions');
+  }
 
-  const clientId = req.clientId ?? null;
-  const userId = req.user?.id;
-  if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+  const cachedPermissions = getCachedPermissions(userId, role, clientId);
+  if (cachedPermissions) return cachedPermissions;
 
-  try {
-    const cachedPermissions = getCachedPermissions(userId, role, clientId);
-    if (cachedPermissions) {
-      req.permissions = cachedPermissions;
-      return next();
-    }
+  const isTenantRole = TENANT_ROLES.has(role);
+  const permissionsQuery = isTenantRole
+    ? `SELECT permission, granted, client_id
+       FROM role_permissions
+       WHERE role = $1 AND client_id = $2
+       ORDER BY client_id NULLS LAST`
+    : `SELECT permission, granted, client_id
+       FROM role_permissions
+       WHERE role = $1 AND (client_id = $2 OR client_id IS NULL)
+       ORDER BY client_id NULLS LAST`;
 
-    const isTenantRole = TENANT_ROLES.has(role);
-    const permissionsQuery = isTenantRole
-      ? `SELECT permission, granted, client_id
-         FROM role_permissions
-         WHERE role = $1 AND client_id = $2
-         ORDER BY client_id NULLS LAST`
-      : `SELECT permission, granted, client_id
-         FROM role_permissions
-         WHERE role = $1 AND (client_id = $2 OR client_id IS NULL)
-         ORDER BY client_id NULLS LAST`;
-
-    const result = await dbQuery(permissionsQuery, [role, clientId]);
-
-    const permissions = new Map();
-    for (const row of result.rows) {
-      if (!permissions.has(row.permission)) {
-        permissions.set(row.permission, row.granted === true);
-      }
-    }
-
-    const overrides = await dbQuery(
-      `SELECT permission, granted
-       FROM user_permissions
-       WHERE user_id = $1`,
-      [userId]
-    );
-    for (const row of overrides.rows) {
+  const result = await dbQuery(permissionsQuery, [role, clientId]);
+  const permissions = new Map();
+  for (const row of result.rows) {
+    if (!permissions.has(row.permission)) {
       permissions.set(row.permission, row.granted === true);
     }
+  }
 
-    setCachedPermissions(userId, role, clientId, permissions);
-    req.permissions = permissions;
+  const overrides = await dbQuery(
+    `SELECT permission, granted
+     FROM user_permissions
+     WHERE user_id = $1`,
+    [userId]
+  );
+  for (const row of overrides.rows) {
+    permissions.set(row.permission, row.granted === true);
+  }
+
+  setCachedPermissions(userId, role, clientId, permissions);
+  return permissions;
+};
+
+export const loadPermissions = async (req, res, next) => {
+  if (!req.user?.role || !req.user?.id) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  try {
+    req.permissions = await resolvePermissionsForUser({
+      user: req.user,
+      clientId: req.clientId ?? null,
+    });
     next();
   } catch (err) {
     console.error('Failed to load permissions:', err);

@@ -32,7 +32,10 @@ test('Smart Diagram save persists structured nodes through the canonical Screen 
       if (sql.includes('from screens s join sessions se') && sql.includes('for update')) return { rows: [screenRow] };
       if (sql.startsWith('update screens set title')) return { rows: [{ ...screenRow, revision_no: 5 }] };
       if (sql.startsWith('delete from screen_elements')) return { rows: [] };
-      if (sql.startsWith('insert into screen_elements')) { insertedContent = JSON.parse(params[4]); return { rows: [] }; }
+      if (sql.startsWith('insert into screen_elements')) {
+        insertedContent = JSON.parse(params[1])[0].content_json;
+        return { rows: [] };
+      }
       if (sql.startsWith('update sessions set status')) return { rows: [{ id: 21, status: 'draft', revision_no: 7 }] };
       if (sql.includes('from screen_elements se')) return { rows: [{ id: 'diagram-1', slot_id: 'free-diagram-1', type: 'visual', content: insertedContent, position: { x: 200, y: 160, width: 1400, height: 700 }, resource_id: null }] };
       if (sql.startsWith('select tag from screen_tags') || sql.includes('from screen_branches') || sql.includes('from screen_zoom_links')) return { rows: [] };

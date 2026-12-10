@@ -23,6 +23,7 @@ import {
   Network,
   Presentation,
   School,
+  Scale,
   Sparkles,
   TabletSmartphone,
   Target,

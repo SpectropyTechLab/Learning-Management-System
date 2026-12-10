@@ -597,8 +597,8 @@ const assignedProgramIds = async (schoolIds) => {
 const canReadPublishedRelease = (release, user, schoolIds, programIds) => {
   if (['super_admin', 'content_authorizer', 'client_admin'].includes(user.role)) return true;
   const session = release.manifest_json?.session || {};
-  const schoolId = Number(session.program_school_id);
-  const programId = Number(session.program_id);
+  const schoolId = Number(release.program_school_id ?? session.program_school_id);
+  const programId = Number(release.program_id ?? session.program_id);
   return (Number.isInteger(schoolId) && schoolIds.includes(schoolId)) ||
     (Number.isInteger(programId) && programIds.has(programId));
 };
@@ -644,12 +644,19 @@ export const listPublishedSessions = async ({ user }) => {
     `WITH latest AS (
        SELECT DISTINCT ON (sr.session_id)
               sr.id, sr.client_id, sr.session_id, sr.release_number,
-              sr.manifest_json, sr.published_at
+              sr.published_at,
+              sr.manifest_json #>> '{session,title}' AS session_title,
+              CASE
+                WHEN jsonb_typeof(sr.manifest_json -> 'screens') = 'array'
+                  THEN jsonb_array_length(sr.manifest_json -> 'screens')
+                ELSE 0
+              END AS screen_count
        FROM session_releases sr
        WHERE ($1::int IS NULL OR sr.client_id = $1)
        ORDER BY sr.session_id, sr.release_number DESC
      )
      SELECT latest.*, p.id AS program_id, p.name AS program_name,
+            p.school_id AS program_school_id,
             g.grade_number, su.id AS subject_id, su.name AS subject_name,
             ch.id AS chapter_id, ch.name AS chapter_name, ch.chapter_number,
             t.id AS topic_id, t.name AS topic_name,
@@ -673,7 +680,7 @@ export const listPublishedSessions = async ({ user }) => {
       release_number: Number(row.release_number),
       published_at: row.published_at,
       session_id: Number(row.session_id),
-      session_title: row.manifest_json?.session?.title || `Session ${row.session_id}`,
+      session_title: row.session_title || `Session ${row.session_id}`,
       program_id: Number(row.program_id),
       program_name: row.program_name,
       grade_number: Number(row.grade_number),
@@ -686,7 +693,7 @@ export const listPublishedSessions = async ({ user }) => {
       topic_name: row.topic_name,
       subtopic_id: Number(row.subtopic_id),
       subtopic_name: row.subtopic_name,
-      screen_count: Array.isArray(row.manifest_json?.screens) ? row.manifest_json.screens.length : 0,
+      screen_count: Number(row.screen_count) || 0,
     }));
 };
 
@@ -982,7 +989,6 @@ export const downloadPublishedSessionPlan = async ({ releaseId: rawReleaseId, us
 
 const assertTeacherReleaseAccess = async (release, user) => {
   const programId = Number(release.manifest_json?.session?.program_id);
-  const programSchoolId = Number(release.manifest_json?.session?.program_school_id);
   if (!Number.isInteger(programId)) throw new AppError('Published Session access metadata is incomplete', 409);
   const membership = await dbQuery(
     `SELECT DISTINCT school_id FROM school_memberships
@@ -990,9 +996,8 @@ const assertTeacherReleaseAccess = async (release, user) => {
     [user.id]
   );
   const schoolIds = membership.rows.map((row) => Number(row.school_id)).filter(Number.isInteger);
-  const ownsProgram = Number.isInteger(programSchoolId) && schoolIds.includes(programSchoolId);
   let hasAssignment = false;
-  if (!ownsProgram && schoolIds.length > 0) {
+  if (schoolIds.length > 0) {
     const assignment = await dbQuery(
       `SELECT 1 FROM question_bank_school_assignments
        WHERE program_id = $1 AND school_id = ANY($2::int[]) LIMIT 1`,
@@ -1000,7 +1005,7 @@ const assertTeacherReleaseAccess = async (release, user) => {
     );
     hasAssignment = assignment.rows.length > 0;
   }
-  if (!ownsProgram && !hasAssignment) throw new AppError('Access denied', 403);
+  if (!hasAssignment) throw new AppError('Access denied', 403);
 };
 const getTeacherRelease = async ({ sql, params, user }) => {
   assertTeacher(user);
