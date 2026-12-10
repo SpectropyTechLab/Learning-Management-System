@@ -33,6 +33,63 @@ const limits = {
   maxCompressionRatio: positiveLimit(MAX_COMPRESSION_RATIO, 200),
 };
 
+const SIMULATION_MANIFEST_FILE = 'spectropy-simulation.json';
+const SIMULATION_MANIFEST_ELEMENT = 'script#spectropy-simulation-manifest[type="application/json"]';
+const REQUIRED_STEP_CAPABILITIES = ['next', 'previous', 'end', 'state', 'acknowledged-commands'];
+
+const validateSimulationManifest = (input, entryPoint) => {
+  let manifest = input;
+  if (typeof input === 'string') {
+    try { manifest = JSON.parse(input); }
+    catch { throw new AppError('Simulation package manifest must contain valid JSON', 400, 'SIMULATION_MANIFEST_INVALID'); }
+  }
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)
+    || manifest.schema !== 'spectropy.simulation-package.v1' || manifest.version !== 1) {
+    throw new AppError('Unsupported Spectropy simulation package manifest', 400, 'SIMULATION_MANIFEST_UNSUPPORTED');
+  }
+  const declaredEntry = normalizeStudioRuntimePath(manifest.entry_point, 'manifest entry_point');
+  if (declaredEntry.toLowerCase() !== entryPoint.toLowerCase()) {
+    throw new AppError('Simulation manifest entry_point must match the selected HTML entry point', 400, 'SIMULATION_MANIFEST_ENTRY_MISMATCH');
+  }
+  const navigation = manifest.navigation;
+  if (!navigation || !['step', 'opaque'].includes(navigation.mode) || !Array.isArray(navigation.capabilities)) {
+    throw new AppError('Simulation manifest must declare a supported navigation mode and capabilities', 400, 'SIMULATION_MANIFEST_NAVIGATION_INVALID');
+  }
+  const runtime = manifest.runtime;
+  const capabilities = [...new Set(navigation.capabilities.map((value) => String(value)))].sort();
+  if (navigation.mode === 'step') {
+    if (!runtime || runtime.protocol !== 'spectropy.simulation' || runtime.version !== 1) {
+      throw new AppError('Step navigation must declare spectropy.simulation runtime version 1', 400, 'SIMULATION_MANIFEST_RUNTIME_UNSUPPORTED');
+    }
+    if (!REQUIRED_STEP_CAPABILITIES.every((capability) => capabilities.includes(capability))) {
+      throw new AppError(`Step navigation requires capabilities: ${REQUIRED_STEP_CAPABILITIES.join(', ')}`, 400, 'SIMULATION_MANIFEST_CAPABILITIES_MISSING');
+    }
+    if (navigation.state_persistence !== 'in-memory') {
+      throw new AppError('Step navigation currently requires state_persistence "in-memory"', 400, 'SIMULATION_MANIFEST_PERSISTENCE_UNSUPPORTED');
+    }
+  } else if (capabilities.length > 0 || navigation.state_persistence !== 'none'
+    || !runtime || runtime.protocol !== 'none' || runtime.version !== 0) {
+    throw new AppError('Opaque navigation must declare no step capabilities and state_persistence "none"', 400, 'SIMULATION_MANIFEST_OPAQUE_INVALID');
+  }
+  return {
+    schema: manifest.schema,
+    version: manifest.version,
+    entry_point: declaredEntry,
+    runtime: { protocol: runtime.protocol, version: runtime.version },
+    navigation: {
+      mode: navigation.mode,
+      capabilities,
+      state_persistence: navigation.state_persistence,
+    },
+  };
+};
+
+const extractEmbeddedSimulationManifest = (html, entryPoint) => {
+  const $ = load(html);
+  const element = $(SIMULATION_MANIFEST_ELEMENT).first();
+  return element.length ? validateSimulationManifest(element.text(), entryPoint) : null;
+};
+
 export const normalizeStudioRuntimePath = (value, label = 'Package path') => {
   const raw = String(value || '').replaceAll('\\', '/').trim();
   if (!raw || raw.includes('\0') || raw.startsWith('/') || /^[a-zA-Z]:/.test(raw)) {
@@ -260,6 +317,14 @@ const inspectZip = ({ file, requestedEntryPoint, resourceType = 'zip' }) => {
     entryPoint,
     availablePaths,
   });
+  const manifestFile = files.find((candidate) => candidate.path.toLowerCase() === SIMULATION_MANIFEST_FILE);
+  const embeddedManifest = extractEmbeddedSimulationManifest(entryFile.buffer.toString('utf8'), entryPoint);
+  if (manifestFile && embeddedManifest) {
+    throw new AppError('Declare the simulation manifest either as a package file or inside the entry HTML, not both', 400, 'SIMULATION_MANIFEST_DUPLICATE');
+  }
+  const simulationManifest = manifestFile
+    ? validateSimulationManifest(manifestFile.buffer.toString('utf8'), entryPoint)
+    : embeddedManifest;
 
   return {
     kind: 'browser_zip',
@@ -267,6 +332,9 @@ const inspectZip = ({ file, requestedEntryPoint, resourceType = 'zip' }) => {
     files,
     dependencies,
     extractedSize: totalBytes,
+    simulationNavigation: simulationManifest
+      ? { status: simulationManifest.navigation.mode === 'step' ? 'declared' : 'opaque', manifest: simulationManifest }
+      : { status: 'legacy', manifest: null },
   };
 };
 
@@ -282,12 +350,16 @@ const inspectSingleHtml = ({ file }) => {
     entryPoint,
     availablePaths: new Set([entryPoint]),
   });
+  const simulationManifest = extractEmbeddedSimulationManifest(file.buffer.toString('utf8'), entryPoint);
   return {
     kind: 'single_html',
     entryPoint,
     files: [],
     dependencies,
     extractedSize: file.buffer.length,
+    simulationNavigation: simulationManifest
+      ? { status: simulationManifest.navigation.mode === 'step' ? 'declared' : 'opaque', manifest: simulationManifest }
+      : { status: 'legacy', manifest: null },
   };
 };
 

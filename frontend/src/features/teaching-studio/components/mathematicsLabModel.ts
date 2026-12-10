@@ -43,6 +43,9 @@ export const loadMathematicsLabCatalog = () => {
   catalogPromise ||= fetch('/studio-labs/mathematics/mathematics-lab-catalog.json').then((response) => {
     if (!response.ok) throw new Error('Unable to load the Mathematics Lab catalogue.');
     return response.json() as Promise<MathematicsLabCatalog>;
+  }).catch((error) => {
+    catalogPromise = null;
+    throw error;
   });
   return catalogPromise;
 };

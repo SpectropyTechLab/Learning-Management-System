@@ -2,6 +2,12 @@
 import { Pool } from 'pg';
 import dotenv from 'dotenv';
 import './loadEnv.js';
+import {
+  getPerformanceAuditStore,
+  performanceAuditEnabled,
+  recordDbConnectionWait,
+  recordDbQuery,
+} from '../diagnostics/performanceAudit.js';
 dotenv.config();
 
 const parseInteger = (value, fallback) => {
@@ -35,5 +41,59 @@ const pool = new Pool({
 pool.on('error', (error) => {
   console.error('Postgres pool error:', error);
 });
+
+if (performanceAuditEnabled()) {
+  const originalConnect = pool.connect.bind(pool);
+  const originalQuery = pool.query.bind(pool);
+
+  pool.connect = async (...args) => {
+    const waitStartedAt = process.hrtime.bigint();
+    const client = await originalConnect(...args);
+    const waitMs = Number(process.hrtime.bigint() - waitStartedAt) / 1_000_000;
+    recordDbConnectionWait(waitMs);
+
+    const store = getPerformanceAuditStore();
+    if (store?.poolQueryDepth > 0) return client;
+
+    return new Proxy(client, {
+      get(target, property, receiver) {
+        if (property === 'query') {
+          return async (text, params, callback) => {
+            const startedAt = process.hrtime.bigint();
+            try {
+              return await target.query(text, params, callback);
+            } finally {
+              const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
+              recordDbQuery({ sql: typeof text === 'string' ? text : text?.text, durationMs, source: 'client.query' });
+            }
+          };
+        }
+        const value = Reflect.get(target, property, receiver);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+  };
+
+  pool.query = async (...args) => {
+    const store = getPerformanceAuditStore();
+    const waitBefore = store?.dbConnectionWaitMs || 0;
+    if (store) store.poolQueryDepth += 1;
+    const startedAt = process.hrtime.bigint();
+    try {
+      return await originalQuery(...args);
+    } finally {
+      const totalMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
+      const waitAfter = store?.dbConnectionWaitMs || waitBefore;
+      const connectionWaitMs = Math.max(0, waitAfter - waitBefore);
+      recordDbQuery({
+        sql: typeof args[0] === 'string' ? args[0] : args[0]?.text,
+        durationMs: Math.max(0, totalMs - connectionWaitMs),
+        connectionWaitMs,
+        source: 'pool.query',
+      });
+      if (store) store.poolQueryDepth = Math.max(0, store.poolQueryDepth - 1);
+    }
+  };
+}
 
 export default pool;

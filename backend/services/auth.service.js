@@ -11,6 +11,7 @@ import {
   storeRefreshToken,
 } from '../utils/sessionTokens.js';
 import { enrichAuthUser } from './authUser.service.js';
+import { buildAuthBootstrap } from './authBootstrap.service.js';
 
 const VALID_ROLES = [
   'super_admin',
@@ -140,7 +141,8 @@ export const login = async (req, res) => {
       user_id: user.user_id,
     };
 
-    res.json({ token: accessToken, user: await enrichAuthUser(safeUser) });
+    const bootstrap = await buildAuthBootstrap({ user: safeUser });
+    res.json({ token: accessToken, ...bootstrap });
   } catch (err) {
     console.error('Login error:', err);
     res.status(500).json({ error: 'Login failed' });

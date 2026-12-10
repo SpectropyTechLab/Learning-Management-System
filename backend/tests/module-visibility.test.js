@@ -12,8 +12,8 @@ test('school user module visibility hides course, question bank, and exams when 
     const normalized = normalizeSql(text);
 
     if (normalized.includes('from school_memberships')) {
-      assert.deepEqual(params, [254, ['school_owner', 'admin']]);
-      return { rows: [{ school_id: 24 }] };
+      assert.deepEqual(params, [254]);
+      return { rows: [{ school_id: 24, role_scope: 'school_owner', school_name: 'School 24' }] };
     }
 
     if (
@@ -57,8 +57,8 @@ test('school user module visibility shows assigned modules', async (t) => {
     const normalized = normalizeSql(text);
 
     if (normalized.includes('from school_memberships')) {
-      assert.deepEqual(params, [255, ['teacher']]);
-      return { rows: [{ school_id: 24 }] };
+      assert.deepEqual(params, [255]);
+      return { rows: [{ school_id: 24, role_scope: 'teacher', school_name: 'School 24' }] };
     }
 
     if (normalized.includes('from course_school_assignments')) {

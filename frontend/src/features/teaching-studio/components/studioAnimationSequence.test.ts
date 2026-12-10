@@ -12,15 +12,20 @@ const element = (id: string, effects: Array<Record<string, unknown>>): StudioEle
   position: { x: 0, y: 0, width: 100, height: 100 },
 });
 
-test('hardware clicker inputs normalize Page and Arrow buttons to one navigation action', () => {
+test('keyboard, clicker and browser navigation inputs normalize to one navigation action', () => {
   for (const input of [
     { key: 'PageDown', code: 'PageDown' },
     { key: 'ArrowRight', code: 'ArrowRight' },
+    { key: ' ', code: 'Space' },
+    { key: 'Enter', code: 'Enter' },
+    { key: 'BrowserForward', code: '' },
     { key: 'MediaTrackNext', code: 'MediaTrackNext' },
   ]) assert.equal(clickerNavigationActionFromInput(input), 'next');
   for (const input of [
     { key: 'PageUp', code: 'PageUp' },
     { key: 'ArrowLeft', code: 'ArrowLeft' },
+    { key: 'Backspace', code: 'Backspace' },
+    { key: 'BrowserBack', code: '' },
     { key: 'MediaTrackPrevious', code: 'MediaTrackPrevious' },
   ]) assert.equal(clickerNavigationActionFromInput(input), 'previous');
 });

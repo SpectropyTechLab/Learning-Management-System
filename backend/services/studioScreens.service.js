@@ -766,6 +766,106 @@ const validateBackgroundImages = async (db, settings, elements, clientId) => {
   }
 };
 
+const insertScreenElements = async (db, screenId, elements) => {
+  if (elements.length === 0) return;
+  const rows = elements.map((element) => ({
+    element_key: element.key,
+    slot_id: element.slotId,
+    element_type: element.type,
+    content_json: element.content,
+    position_json: element.position,
+    display_order: element.displayOrder,
+  }));
+  await db.query(
+    `INSERT INTO screen_elements (
+       screen_id, element_key, slot_id, element_type,
+       content_json, position_json, display_order
+     )
+     SELECT $1, item.value->>'element_key', item.value->>'slot_id',
+            item.value->>'element_type', item.value->'content_json',
+            item.value->'position_json', (item.value->>'display_order')::integer
+     FROM jsonb_array_elements($2::jsonb) WITH ORDINALITY AS item(value, ordinal)
+     ORDER BY item.ordinal`,
+    [screenId, JSON.stringify(rows)],
+  );
+};
+
+const insertResourceMappings = async (db, screenId, elements, userId) => {
+  const rows = elements
+    .filter((element) => element.resource)
+    .map((element) => ({
+      resource_id: element.resource.resourceId,
+      resource_version_id: element.resource.resourceVersionId,
+      element_id: element.key,
+      usage_details_json: {
+        ...element.resource.usage,
+        slot_id: element.slotId,
+        resource_type: element.resource.resourceType,
+      },
+      created_by: userId,
+    }));
+  if (rows.length === 0) return;
+  await db.query(
+    `INSERT INTO resource_mappings (
+       resource_id, resource_version_id, screen_id, element_id,
+       usage_details_json, created_by
+     )
+     SELECT (item.value->>'resource_id')::integer,
+            (item.value->>'resource_version_id')::integer,
+            $1, item.value->>'element_id', item.value->'usage_details_json',
+            NULLIF(item.value->>'created_by', '')::integer
+     FROM jsonb_array_elements($2::jsonb) WITH ORDINALITY AS item(value, ordinal)
+     ORDER BY item.ordinal`,
+    [screenId, JSON.stringify(rows)],
+  );
+};
+
+const insertScreenZoomLinks = async (db, screenId, sessionId, elements) => {
+  const rows = elements
+    .filter((element) => element.zoom)
+    .map((element) => ({
+      element_id: element.key,
+      zoom_kind: element.zoom.kind,
+      target_screen_id: element.zoom.targetScreenId,
+      target_section_id: element.zoom.targetSectionId,
+      return_to_zoom: element.zoom.returnToZoom,
+      transition_enabled: element.zoom.transitionEnabled,
+      transition_duration_ms: element.zoom.transitionDuration,
+      thumbnail_mode: element.zoom.thumbnailMode,
+      custom_thumbnail_url: element.zoom.customThumbnailUrl,
+    }));
+  if (rows.length === 0) return;
+  await db.query(
+    `INSERT INTO screen_zoom_links (
+       source_screen_id, element_id, session_id, zoom_kind,
+       target_screen_id, target_section_id, return_to_zoom,
+       transition_enabled, transition_duration_ms, thumbnail_mode,
+       custom_thumbnail_url
+     )
+     SELECT $1, item.value->>'element_id', $2, item.value->>'zoom_kind',
+            NULLIF(item.value->>'target_screen_id', '')::integer,
+            NULLIF(item.value->>'target_section_id', '')::bigint,
+            (item.value->>'return_to_zoom')::boolean,
+            (item.value->>'transition_enabled')::boolean,
+            (item.value->>'transition_duration_ms')::integer,
+            item.value->>'thumbnail_mode', item.value->>'custom_thumbnail_url'
+     FROM jsonb_array_elements($3::jsonb) WITH ORDINALITY AS item(value, ordinal)
+     ORDER BY item.ordinal`,
+    [screenId, sessionId, JSON.stringify(rows)],
+  );
+};
+
+const insertScreenTags = async (db, screenId, tags) => {
+  if (!tags?.length) return;
+  await db.query(
+    `INSERT INTO screen_tags (screen_id, tag)
+     SELECT $1, item.value
+     FROM jsonb_array_elements_text($2::jsonb) WITH ORDINALITY AS item(value, ordinal)
+     ORDER BY item.ordinal`,
+    [screenId, JSON.stringify(tags)],
+  );
+};
+
 export const saveScreen = async ({ screenId: rawScreenId, body = {}, user }) => {
   assertAuthor(user);
   const screenId = parseId(rawScreenId, 'Screen ID');
@@ -822,68 +922,12 @@ export const saveScreen = async ({ screenId: rawScreenId, body = {}, user }) => 
       throw new AppError('Screen revision is stale; reload before saving', 409);
 
     await client.query('DELETE FROM screen_elements WHERE screen_id = $1', [screen.id]);
-    for (const element of elements) {
-      await client.query(
-        `INSERT INTO screen_elements (
-           screen_id, element_key, slot_id, element_type,
-           content_json, position_json, display_order
-         ) VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7)`,
-        [
-          screen.id,
-          element.key,
-          element.slotId,
-          element.type,
-          JSON.stringify(element.content),
-          JSON.stringify(element.position),
-          element.displayOrder,
-        ],
-      );
-      if (element.resource) {
-        await client.query(
-          `INSERT INTO resource_mappings (
-             resource_id, resource_version_id, screen_id, element_id,
-             usage_details_json, created_by
-           ) VALUES ($1, $2, $3, $4, $5::jsonb, $6)`,
-          [
-            element.resource.resourceId,
-            element.resource.resourceVersionId,
-            screen.id,
-            element.key,
-            JSON.stringify({
-              ...element.resource.usage,
-              slot_id: element.slotId,
-              resource_type: element.resource.resourceType,
-            }),
-            user?.id || null,
-          ],
-        );
-      }
-      if (element.zoom) {
-        await client.query(
-          `INSERT INTO screen_zoom_links (
-             source_screen_id, element_id, session_id, zoom_kind,
-             target_screen_id, target_section_id, return_to_zoom,
-             transition_enabled, transition_duration_ms, thumbnail_mode,
-             custom_thumbnail_url
-           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-          [
-            screen.id, element.key, screen.session_id, element.zoom.kind,
-            element.zoom.targetScreenId, element.zoom.targetSectionId,
-            element.zoom.returnToZoom, element.zoom.transitionEnabled,
-            element.zoom.transitionDuration, element.zoom.thumbnailMode,
-            element.zoom.customThumbnailUrl,
-          ],
-        );
-      }
-    }
+    await insertScreenElements(client, screen.id, elements);
+    await insertResourceMappings(client, screen.id, elements, user?.id || null);
+    await insertScreenZoomLinks(client, screen.id, screen.session_id, elements);
     if (tags !== undefined) {
       await client.query('DELETE FROM screen_tags WHERE screen_id = $1', [screen.id]);
-      for (const tag of tags) {
-        await client.query('INSERT INTO screen_tags (screen_id, tag) VALUES ($1, $2)', [
-          screen.id,
-          tag,
-        ]);
-      }
+      await insertScreenTags(client, screen.id, tags);
     }
     const session = await returnSessionToDraft(screen.session_id, client);
     const hydrated = await hydrateScreen(client, updateResult.rows[0]);

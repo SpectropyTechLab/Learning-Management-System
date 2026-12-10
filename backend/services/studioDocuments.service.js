@@ -201,7 +201,7 @@ const assertDownloadAccess = async (session, user) => {
       [user.id, roleScopes]
     );
     const schoolIds = membership.rows.map((row) => Number(row.school_id)).filter(Number.isInteger);
-    const ownsProgram = session.program_school_id && schoolIds.includes(Number(session.program_school_id));
+    const ownsProgram = user.role === 'school_owner' && session.program_school_id && schoolIds.includes(Number(session.program_school_id));
     let hasAssignment = false;
     if (!ownsProgram && schoolIds.length > 0) {
       const assignment = await dbQuery(

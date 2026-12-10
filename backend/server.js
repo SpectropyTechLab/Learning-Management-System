@@ -46,14 +46,22 @@ import studioTaxonomyRoutes from './routes/studioTaxonomy.routes.js';
 import { authenticateAccessTokenValue, authenticateToken } from './middleware/auth.js';
 import supabase from './config/supabaseClient.js';
 import { startAttemptExpiryCron } from './services/student.service.js';
+import { checkHealthDependencies } from './services/health.service.js';
 import { query as dbQuery } from './repositories/db.repository.js';
+import { performanceAuditMiddleware } from './middleware/performanceAudit.js';
+import {
+  recordExternalDependency,
+  startPerformanceSegment,
+} from './diagnostics/performanceAudit.js';
 
 
 dotenv.config();
 
 const app = express();
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PERFORMANCE_AUDIT_PORT || process.env.PORT || 5000;
 const JSON_BODY_LIMIT = process.env.JSON_BODY_LIMIT || '50mb';
+
+app.use(performanceAuditMiddleware);
 
 // ✅ MUST come BEFORE any other helmet middleware
 
@@ -171,35 +179,48 @@ app.use(express.urlencoded({ extended: true, limit: JSON_BODY_LIMIT }));
 
 app.get('/health', async (req, res) => {
   const startedAt = Date.now();
-  try {
-    await dbQuery('SELECT 1');
-    const { error } = await supabase.storage.listBuckets();
-
-    if (error) {
-      return res.status(503).json({
-        status: 'degraded',
-        database: 'ok',
-        supabase: 'down',
-        error: error.message,
-        responseTimeMs: Date.now() - startedAt
+  const checkDatabase = async () => {
+    const finishDatabaseHealth = startPerformanceSegment('health.database');
+    try {
+      await dbQuery('SELECT 1');
+    } finally {
+      finishDatabaseHealth();
+    }
+  };
+  const checkStorage = async () => {
+    const storageStartedAt = process.hrtime.bigint();
+    try {
+      const storageResult = await supabase.storage.listBuckets();
+      if (storageResult.error) throw storageResult.error;
+    } finally {
+      recordExternalDependency({
+        name: 'supabase.storage.listBuckets',
+        durationMs: Number(process.hrtime.bigint() - storageStartedAt) / 1_000_000,
       });
     }
+  };
 
+  const health = await checkHealthDependencies({
+    database: checkDatabase,
+    storage: checkStorage,
+  });
+
+  if (health.healthy) {
     return res.json({
       status: 'ok',
       database: 'ok',
       supabase: 'ok',
       responseTimeMs: Date.now() - startedAt
     });
-  } catch (err) {
-    return res.status(503).json({
-      status: 'degraded',
-      database: 'down',
-      supabase: 'down',
-      error: err instanceof Error ? err.message : 'Unknown error',
-      responseTimeMs: Date.now() - startedAt
-    });
   }
+
+  return res.status(503).json({
+    status: 'degraded',
+    database: health.database,
+    supabase: health.supabase,
+    error: health.error,
+    responseTimeMs: Date.now() - startedAt
+  });
 });
 
 app.use('/api/scorm', scormRoutes); // Serve SCORM uploads
@@ -285,7 +306,9 @@ process.on('unhandledRejection', (reason) => {
   console.error('Unhandled Rejection:', reason);
 });
 
-const stopAttemptExpiryCron = startAttemptExpiryCron();
+const stopAttemptExpiryCron = process.env.PERFORMANCE_AUDIT_ENABLED === 'true'
+  ? () => {}
+  : startAttemptExpiryCron();
 const shutdown = () => {
   stopAttemptExpiryCron();
   process.exit(0);

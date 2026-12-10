@@ -1,0 +1,6 @@
+"id","endpoint","runs","connectionWaitP50Ms","executionP50Ms","queryCountP50","backendInclusiveP50Ms","backendExclusiveP50Ms","externalDependencyP50Ms","duplicateQueries","transactionMs","planAnalysis","evidence"
+"EP-0001","GET /","20","0","0","0","0.326","0.326","0","0 detected in measured request","Not applicable/not observable","Not run against shared hosted database","RAW_MEASUREMENTS.json"
+"EP-0023","POST /api/auth/login","20","0.526","50.898","1","54.101","1.193","0","0 detected in measured request","Not applicable/not observable","Not run against shared hosted database","RAW_MEASUREMENTS.json"
+"EP-0025","GET /api/auth/me","20","0","0","0","0.531","0.531","0","0 detected in measured request","Not applicable/not observable","Not run against shared hosted database","RAW_MEASUREMENTS.json"
+"EP-0049","GET /api/community/content","20","0.41","50.277","1","51.527","0.697","0","0 detected in measured request","Not applicable/not observable","Not run against shared hosted database","RAW_MEASUREMENTS.json"
+"EP-0376","GET /health","20","0.493","47.559","1","129.391","0.555","78.583","0 detected in measured request","Not applicable/not observable","Not run against shared hosted database","RAW_MEASUREMENTS.json"
