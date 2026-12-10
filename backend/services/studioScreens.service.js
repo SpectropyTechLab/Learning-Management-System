@@ -479,10 +479,16 @@ const hydrateScreens = async (db, screens) => {
       `SELECT se.screen_id, se.element_key AS id, se.slot_id, se.element_type AS type,
               se.content_json AS content, se.position_json AS position,
               se.display_order, rm.resource_id, rm.resource_version_id,
-              rm.usage_details_json AS usage
+              rm.usage_details_json AS usage,
+              r.name AS resource_name, r.resource_type,
+              rv.version_number, rv.storage_key, rv.original_file_name, rv.mime_type,
+              rv.file_size, rv.external_url, rv.width, rv.height, rv.duration_seconds,
+              rv.entry_point, rv.metadata_json AS resource_version_metadata
        FROM screen_elements se
        LEFT JOIN resource_mappings rm
          ON rm.screen_id = se.screen_id AND rm.element_id = se.element_key
+       LEFT JOIN resources r ON r.id = rm.resource_id
+       LEFT JOIN resource_versions rv ON rv.id = rm.resource_version_id
        WHERE se.screen_id = ANY($1::int[])
        ORDER BY se.screen_id, se.display_order, se.id`,
       [screenIds],
@@ -539,6 +545,23 @@ const hydrateScreens = async (db, screens) => {
                   resource_id: Number(element.resource_id),
                   resource_version_id: Number(element.resource_version_id),
                   usage: element.usage,
+                  name: element.resource_name,
+                  resource_type: element.resource_type,
+                  version: {
+                    id: Number(element.resource_version_id),
+                    resource_id: Number(element.resource_id),
+                    version_number: Number(element.version_number),
+                    storage_key: element.storage_key,
+                    original_file_name: element.original_file_name,
+                    mime_type: element.mime_type,
+                    file_size: element.file_size === null ? null : Number(element.file_size),
+                    external_url: element.external_url,
+                    width: element.width === null ? null : Number(element.width),
+                    height: element.height === null ? null : Number(element.height),
+                    duration_seconds: element.duration_seconds === null ? null : Number(element.duration_seconds),
+                    entry_point: element.entry_point,
+                    metadata_json: element.resource_version_metadata || {},
+                  },
                 },
               }
             : {}),
@@ -555,10 +578,16 @@ const hydrateScreen = async (db, screen) => {
     `SELECT se.element_key AS id, se.slot_id, se.element_type AS type,
             se.content_json AS content, se.position_json AS position,
             se.display_order, rm.resource_id, rm.resource_version_id,
-            rm.usage_details_json AS usage
+            rm.usage_details_json AS usage,
+            r.name AS resource_name, r.resource_type,
+            rv.version_number, rv.storage_key, rv.original_file_name, rv.mime_type,
+            rv.file_size, rv.external_url, rv.width, rv.height, rv.duration_seconds,
+            rv.entry_point, rv.metadata_json AS resource_version_metadata
      FROM screen_elements se
      LEFT JOIN resource_mappings rm
        ON rm.screen_id = se.screen_id AND rm.element_id = se.element_key
+     LEFT JOIN resources r ON r.id = rm.resource_id
+     LEFT JOIN resource_versions rv ON rv.id = rm.resource_version_id
      WHERE se.screen_id = $1 ORDER BY se.display_order, se.id`,
     [screen.id],
   );
@@ -603,6 +632,23 @@ const hydrateScreen = async (db, screen) => {
               resource_id: Number(element.resource_id),
               resource_version_id: Number(element.resource_version_id),
               usage: element.usage,
+              name: element.resource_name,
+              resource_type: element.resource_type,
+              version: {
+                id: Number(element.resource_version_id),
+                resource_id: Number(element.resource_id),
+                version_number: Number(element.version_number),
+                storage_key: element.storage_key,
+                original_file_name: element.original_file_name,
+                mime_type: element.mime_type,
+                file_size: element.file_size === null ? null : Number(element.file_size),
+                external_url: element.external_url,
+                width: element.width === null ? null : Number(element.width),
+                height: element.height === null ? null : Number(element.height),
+                duration_seconds: element.duration_seconds === null ? null : Number(element.duration_seconds),
+                entry_point: element.entry_point,
+                metadata_json: element.resource_version_metadata || {},
+              },
             },
           }
         : {}),
@@ -628,6 +674,33 @@ export const listSessionScreens = async ({ sessionId: rawSessionId, user }) => {
   );
   const screens = await hydrateScreens({ query: dbQuery }, result.rows);
   return { session_revision_no: Number(session.revision_no), screens };
+};
+
+export const listSessionScreenSummaries = async ({ sessionId: rawSessionId, user }) => {
+  const sessionId = parseId(rawSessionId, 'Session ID');
+  const session = await loadSession({ query: dbQuery }, sessionId, user);
+  const result = await dbQuery(
+    `SELECT s.*,
+            COUNT(se.id)::int AS element_count
+     FROM screens s
+     LEFT JOIN screen_elements se ON se.screen_id = s.id
+     WHERE s.session_id = $1 AND s.screen_kind = 'main'
+     GROUP BY s.id
+     ORDER BY s.display_order, s.screen_number, s.id`,
+    [session.id],
+  );
+  return {
+    session_revision_no: Number(session.revision_no),
+    screens: result.rows.map((screen) => ({
+      ...screen,
+      revision_no: Number(screen.revision_no),
+      element_count: Number(screen.element_count || 0),
+      detail_loaded: false,
+      elements: [],
+      tags: [],
+      branches: [],
+    })),
+  };
 };
 
 export const updateSessionScreenTransitions = async ({ sessionId: rawSessionId, body = {}, user }) => {

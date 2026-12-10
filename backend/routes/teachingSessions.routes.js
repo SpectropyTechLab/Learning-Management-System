@@ -41,7 +41,7 @@ import {
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } });
 
-router.use(authenticateToken, attachClientContext, loadPermissions);
+router.use('/teaching-sessions', authenticateToken, attachClientContext, loadPermissions);
 
 router.get(
   '/teaching-sessions/program-options',

@@ -15,14 +15,14 @@ import {
 
 const router = Router();
 const authors = requireRole(['super_admin', 'content_authorizer']);
+const curriculumImportAccess = [authenticateToken, attachClientContext, authors, loadPermissions];
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },
 });
 
-router.use(authenticateToken, attachClientContext, authors, loadPermissions);
-router.get('/studio/curriculum/bulk-import/template', checkPermission('curriculum.create'), downloadCurriculumImportTemplate);
-router.post('/studio/curriculum/bulk-import/preview', checkPermission('curriculum.create'), upload.single('file'), previewCurriculumImport);
-router.post('/studio/curriculum/bulk-import/confirm', checkPermission('curriculum.create'), confirmCurriculumImport);
+router.get('/studio/curriculum/bulk-import/template', ...curriculumImportAccess, checkPermission('curriculum.create'), downloadCurriculumImportTemplate);
+router.post('/studio/curriculum/bulk-import/preview', ...curriculumImportAccess, checkPermission('curriculum.create'), upload.single('file'), previewCurriculumImport);
+router.post('/studio/curriculum/bulk-import/confirm', ...curriculumImportAccess, checkPermission('curriculum.create'), confirmCurriculumImport);
 
 export default router;

@@ -248,7 +248,9 @@ export const createStudioScreenResourceCache = (): StudioScreenResourceCache => 
             const resource = resources[nextIndex];
             nextIndex += 1;
             try {
-              await getResourceDetails(resource.resourceId, resource.versionId);
+              if (!resource.hasVersionMetadata) {
+                await getResourceDetails(resource.resourceId, resource.versionId);
+              }
               if (!(await warmResource(resource.versionId, resource.resourceType))) successful = false;
             } catch {
               successful = false;

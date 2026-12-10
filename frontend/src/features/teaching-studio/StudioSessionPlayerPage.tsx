@@ -216,7 +216,7 @@ function PublishedImage({ source, alt, content, children, onReady }: { source: s
 
 function PublishedResource({ releaseId, mapping, previewMode = false, active = true, gapBridgeContext, elementContent, onMediaTime, onReady }: { releaseId: number; mapping: PublishedResourceMapping; previewMode?: boolean; active?: boolean; gapBridgeContext?: PublishedGapBridgeContext; elementContent?: Record<string, unknown>; onMediaTime?: (previousSeconds: number, currentSeconds: number) => void; onReady?: () => void }) {
   const executableResource = ['scorm', 'html', 'zip', 'simulation'].includes(mapping.resource_type);
-  const initialSource = mapping.external_url || (previewMode && !executableResource ? getCachedResourcePreviewUrl(mapping.resource_version_id) : '');
+  const initialSource = active ? mapping.external_url || (previewMode && !executableResource ? getCachedResourcePreviewUrl(mapping.resource_version_id) : '') : '';
   const [source, setSource] = useState(initialSource);
   const [error, setError] = useState('');
   const [objectPreview, setObjectPreview] = useState<StudioObjectPreviewDescriptor | null>(null);
@@ -230,11 +230,11 @@ function PublishedResource({ releaseId, mapping, previewMode = false, active = t
 
   useEffect(() => {
     readyReportedRef.current = false;
-    setSource(mapping.external_url || (previewMode && !executableResource ? getCachedResourcePreviewUrl(mapping.resource_version_id) : ''));
+    setSource(active ? mapping.external_url || (previewMode && !executableResource ? getCachedResourcePreviewUrl(mapping.resource_version_id) : '') : '');
     setError('');
     setObjectPreview(null);
     setScormAttemptId(null);
-  }, [executableResource, mapping.external_url, mapping.resource_version_id, previewMode]);
+  }, [active, executableResource, mapping.external_url, mapping.resource_version_id, previewMode]);
 
   useEffect(() => {
     if (!source || mapping.resource_type !== 'presentation') return;
@@ -243,18 +243,18 @@ function PublishedResource({ releaseId, mapping, previewMode = false, active = t
   }, [mapping.resource_type, markReady, source]);
 
   useEffect(() => {
-    if (mapping.external_url || source) return;
-    let active = true;
+    if (!active || mapping.external_url || source) return;
+    let mounted = true;
     const request = mapping.resource_type === 'document'
       ? (previewMode
           ? getStudioObjectPreview(mapping.resource_version_id)
           : previewPublishedObject(releaseId, mapping.resource_version_id, gapBridgeContext)).then((descriptor) => {
-          if (active) setObjectPreview(descriptor);
+          if (mounted) setObjectPreview(descriptor);
           return descriptor.url || 'embedded-object-ready';
         })
       : mapping.resource_type === 'scorm'
       ? startStudioScormAttempt(mapping.resource_version_id, previewMode ? undefined : releaseId, gapBridgeContext).then((attempt) => {
-          if (active) setScormAttemptId(attempt.id);
+          if (mounted) setScormAttemptId(attempt.id);
           if (!attempt.launch.launchable || !attempt.launch.launch_url) throw new Error(attempt.launch.message || 'SCORM Resource cannot be launched.');
           return resolveAssetUrl(attempt.launch.launch_url) || attempt.launch.launch_url;
         })
@@ -270,15 +270,17 @@ function PublishedResource({ releaseId, mapping, previewMode = false, active = t
           : previewPublishedResource(releaseId, mapping.resource_version_id, gapBridgeContext)).then((result) => result.url);
     void request
       .then((url) => {
-        if (active) setSource(url);
+        if (mounted) setSource(url);
       })
       .catch((requestError) => {
-        if (active) setError(getApiErrorDetails(requestError).message);
+        if (mounted) setError(getApiErrorDetails(requestError).message);
       });
     return () => {
-      active = false;
+      mounted = false;
     };
-  }, [gapBridgeContext, mapping.external_url, mapping.resource_type, mapping.resource_version_id, previewMode, releaseId, source]);
+  }, [active, gapBridgeContext, mapping.external_url, mapping.resource_type, mapping.resource_version_id, previewMode, releaseId, source]);
+
+  if (!active) return <div data-resource-placeholder aria-hidden="true" className="grid h-full place-items-center bg-gradient-to-br from-slate-100 to-slate-200 text-xs font-medium text-slate-500">{mapping.resource_type === 'model_3d' ? '3D model' : mapping.name}</div>;
 
   if (error) return <div className="grid h-full place-items-center bg-slate-950 p-3 text-center text-xs text-white">{error}</div>;
   if (!source) return <div data-resource-placeholder aria-busy="true" className="grid h-full place-items-center bg-gradient-to-br from-slate-100 to-slate-200 p-3 text-center text-slate-500"><div><Presentation className="mx-auto text-slate-400" size={30} /><p className="mt-2 max-w-48 truncate text-xs font-medium">{mapping.name}</p></div></div>;
@@ -286,7 +288,7 @@ function PublishedResource({ releaseId, mapping, previewMode = false, active = t
   if (mapping.resource_type === 'image' || (mapping.resource_type === 'animation' && mapping.mime_type?.startsWith('image/'))) return <PublishedImage source={source} alt={String(elementContent?.altText || mapping.name)} content={elementContent} onReady={markReady} />;
   if (mapping.resource_type === 'video' || (mapping.resource_type === 'animation' && mapping.mime_type?.startsWith('video/')) || mapping.mime_type?.startsWith('video/')) return <video src={source} controls preload="metadata" aria-label={mapping.name} className="h-full w-full" onCanPlay={markReady} onTimeUpdate={(event) => { const previous = Number(event.currentTarget.dataset.animationPreviousTime) || 0; const current = event.currentTarget.currentTime; onMediaTime?.(previous, current); event.currentTarget.dataset.animationPreviousTime = String(current); }} />;
   if (mapping.resource_type === 'audio' || mapping.mime_type?.startsWith('audio/')) return <audio src={source} controls preload="metadata" aria-label={mapping.name} className="w-full" onCanPlay={markReady} onTimeUpdate={(event) => { const previous = Number(event.currentTarget.dataset.animationPreviousTime) || 0; const current = event.currentTarget.currentTime; onMediaTime?.(previous, current); event.currentTarget.dataset.animationPreviousTime = String(current); }} />;
-  if (mapping.resource_type === 'model_3d') return <Model3DViewer src={source} alt={mapping.name} className="h-full w-full" mode="runtime" settings={model3DSettingsFrom(elementContent)} onReady={markReady} />;
+  if (mapping.resource_type === 'model_3d') return <Model3DViewer src={source} alt={mapping.name} className="h-full w-full" mode="runtime" active={active} settings={model3DSettingsFrom(elementContent)} onReady={markReady} />;
   if (mapping.resource_type === 'presentation')
     return (
       <div className="grid h-full place-items-center bg-gradient-to-br from-orange-50 to-amber-100 p-4 text-center">
@@ -434,13 +436,17 @@ const publishedElementReadinessKey = (screenId: number, element: PublishedScreen
   return null;
 };
 
-function PublishedCanvas({ releaseId, screen, previewMode = false, passivePreview = false, immersiveViewport = false, gapBridgeContext, teacherAnnotations, annotationTool, annotationColor, annotationWidth, onAnnotationsChange, onLiveAnnotationChange, onZoom, animationTimeline, animationStep, playbackCycle, animationNavigation, triggeredCueIds = new Set(), onTriggerElement, onMediaTime }: { releaseId: number; screen: PublishedScreen; previewMode?: boolean; passivePreview?: boolean; immersiveViewport?: boolean; gapBridgeContext?: PublishedGapBridgeContext; teacherAnnotations: AuthorDrawingStroke[]; annotationTool: PresenterAnnotationTool; annotationColor: string; annotationWidth: number; onAnnotationsChange: (strokes: AuthorDrawingStroke[]) => void; onLiveAnnotationChange?: (stroke: AuthorDrawingStroke | null) => void; onZoom?: (element: PublishedScreen['elements'][number]) => void; animationTimeline?: PresenterAnimationTimeline; animationStep?: number; playbackCycle?: number; animationNavigation?: PresenterAnimationNavigation | null; triggeredCueIds?: ReadonlySet<string>; onTriggerElement?: (elementKey: string) => void; onMediaTime?: (elementKey: string, previousSeconds: number, currentSeconds: number) => void }) {
+const emptyBackgroundPreview = async () => ({ url: '' });
+
+function PublishedCanvas({ releaseId, screen, previewMode = false, passivePreview = false, immersiveViewport = false, gapBridgeContext, teacherAnnotations, annotationTool, annotationColor, annotationWidth, onAnnotationsChange, onLiveAnnotationChange, onZoom, animationTimeline, animationStep, playbackCycle, animationNavigation, triggeredCueIds = new Set(), onTriggerElement, onMediaTime, onContentReady }: { releaseId: number; screen: PublishedScreen; previewMode?: boolean; passivePreview?: boolean; immersiveViewport?: boolean; gapBridgeContext?: PublishedGapBridgeContext; teacherAnnotations: AuthorDrawingStroke[]; annotationTool: PresenterAnnotationTool; annotationColor: string; annotationWidth: number; onAnnotationsChange: (strokes: AuthorDrawingStroke[]) => void; onLiveAnnotationChange?: (stroke: AuthorDrawingStroke | null) => void; onZoom?: (element: PublishedScreen['elements'][number]) => void; animationTimeline?: PresenterAnimationTimeline; animationStep?: number; playbackCycle?: number; animationNavigation?: PresenterAnimationNavigation | null; triggeredCueIds?: ReadonlySet<string>; onTriggerElement?: (elementKey: string) => void; onMediaTime?: (elementKey: string, previousSeconds: number, currentSeconds: number) => void; onContentReady?: (screenId: number) => void }) {
   const [readyResourceKeys, setReadyResourceKeys] = useState<Set<string>>(() => new Set());
+  const contentReadyReportedRef = useRef(false);
   const resolveBackgroundPreview = useCallback((versionId: number) => previewMode ? getStudioResourcePreview(versionId) : previewPublishedResource(releaseId, versionId), [previewMode, releaseId]);
-  const screenBackgroundImage = screen.screen_settings_json?.backgroundImage && typeof screen.screen_settings_json.backgroundImage === 'object' ? screen.screen_settings_json.backgroundImage as StudioBackgroundImageFill : null;
+  const screenBackgroundImage = !passivePreview && screen.screen_settings_json?.backgroundImage && typeof screen.screen_settings_json.backgroundImage === 'object' ? screen.screen_settings_json.backgroundImage as StudioBackgroundImageFill : null;
   const screenBackgroundImageUrl = useStudioBackgroundImageUrl(screenBackgroundImage, undefined, resolveBackgroundPreview);
   useEffect(() => {
     setReadyResourceKeys(new Set());
+    contentReadyReportedRef.current = false;
   }, [passivePreview, previewMode, releaseId, screen.screen_id]);
   const markResourceReady = useCallback((elementKey: string) => {
     setReadyResourceKeys((current) => {
@@ -450,6 +456,16 @@ function PublishedCanvas({ releaseId, screen, previewMode = false, passivePrevie
       return new Set(current).add(key);
     });
   }, [screen.elements, screen.screen_id]);
+  const requiredResourceKeys = useMemo(() => screen.elements
+    .filter((element) => element.position_json?.hidden !== true)
+    .map((element) => publishedElementReadinessKey(screen.screen_id, element))
+    .filter((key): key is string => Boolean(key)), [screen.elements, screen.screen_id]);
+  useEffect(() => {
+    if (passivePreview || contentReadyReportedRef.current) return;
+    if (!requiredResourceKeys.every((key) => readyResourceKeys.has(key))) return;
+    contentReadyReportedRef.current = true;
+    afterVisiblePaint(() => onContentReady?.(screen.screen_id));
+  }, [onContentReady, passivePreview, readyResourceKeys, requiredResourceKeys, screen.screen_id]);
   const layout = layoutFor(screen) ?? freeformLayoutFor(screen);
   const slide: Slide = {
     title: screen.title,
@@ -499,10 +515,11 @@ function PublishedCanvas({ releaseId, screen, previewMode = false, passivePrevie
     if (element.element_type === 'math') return [[element.element_key, <StudioMathElement key={element.element_key} latex={String(element.content_json?.latex ?? element.content_json?.text ?? '')} color={typeof element.content_json?.color === 'string' ? element.content_json.color : undefined} backgroundColor={typeof element.content_json?.backgroundColor === 'string' ? element.content_json.backgroundColor : undefined} fontSize={Number(element.content_json?.fontSize) || undefined} alignment={element.content_json?.alignment === 'left' || element.content_json?.alignment === 'right' ? element.content_json.alignment : 'center'} />]];
     if (element.content_json?.visualType === 'chart') return [[element.element_key, <StudioChartElement key={element.element_key} content={element.content_json || {}} animationBuildState={animationTimeline && animationStep !== undefined ? presenterComponentBuildState(animationTimeline, element.element_key, animationStep, triggeredCueIds) : null}/>]];
     if (element.element_type === 'table' || element.content_json?.visualType === 'table') return [[element.element_key, <StudioTableElement key={element.element_key} elementId={element.element_key} content={element.content_json || {}} editable={false} animationBuildState={animationTimeline && animationStep !== undefined ? presenterComponentBuildState(animationTimeline, element.element_key, animationStep, triggeredCueIds) : null} />]];
-    if (element.element_type === 'shape') return [[element.element_key, <PublishedTextFrame key={element.element_key} element={element} shape animationEffects={textPlaybackEffects} resolveBackgroundPreview={resolveBackgroundPreview} />]];
+    if (element.element_type === 'shape') return [[element.element_key, <PublishedTextFrame key={element.element_key} element={element} shape animationEffects={textPlaybackEffects} resolveBackgroundPreview={passivePreview ? emptyBackgroundPreview : resolveBackgroundPreview} />]];
     if (element.element_type === 'zoom' && element.zoom) return [[element.element_key, <button key={element.element_key} type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); onZoom?.(element); }} className="group grid h-full w-full touch-manipulation place-items-center overflow-hidden rounded-xl border-2 border-white/70 bg-gradient-to-br from-blue-950 via-blue-800 to-cyan-600 p-5 text-center text-white shadow-xl transition hover:scale-[1.02] hover:shadow-2xl"><span><span className="block text-xs font-bold uppercase tracking-[0.22em] text-cyan-100">{element.content_json?.zoom_summary_group ? 'Summary Zoom' : element.zoom.zoom_kind === 'section' ? 'Section Zoom' : 'Screen Zoom'}</span><span className="mt-2 block text-xl font-black">{textFrom(element.content_json || {}) || 'Open linked teaching content'}</span><span className="mt-2 block text-xs text-blue-100">Select once to explore · returns here</span></span></button>]];
     const droppedUrl = typeof element.content_json?.url === 'string' ? element.content_json.url : '';
     const droppedMime = typeof element.content_json?.mimeType === 'string' ? element.content_json.mimeType : '';
+    if (passivePreview && droppedUrl) return [[element.element_key, <div key={element.element_key} data-resource-placeholder className="grid h-full w-full place-items-center bg-slate-100 text-xs font-medium text-slate-500">Media</div>]];
     if (droppedUrl && element.content_json?.source === 'drag-drop') {
       const name = textFrom(element.content_json || {}) || 'Dropped file';
       if (element.element_type === 'visual' || droppedMime.startsWith('image/')) return [[element.element_key, <PublishedImage key={element.element_key} source={droppedUrl} alt={String(element.content_json?.altText || name)} content={element.content_json} onReady={() => markResourceReady(element.element_key)}><span className="pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-slate-950/75 px-2 py-1 text-[10px] font-semibold text-white"><ImageIcon size={11}/>{name}</span></PublishedImage>]];
@@ -511,8 +528,9 @@ function PublishedCanvas({ releaseId, screen, previewMode = false, passivePrevie
       if (droppedMime === 'application/pdf') return [[element.element_key, <div key={element.element_key} className="relative h-full w-full bg-slate-200"><iframe src={droppedUrl} title={name} onLoad={() => afterVisiblePaint(() => markResourceReady(element.element_key))} className="h-full w-full border-0"/><span className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-red-700 px-2 py-1 text-[10px] font-semibold text-white"><FileText size={11}/>PDF · {name}</span></div>]];
       return [[element.element_key, <div key={element.element_key} className="grid h-full w-full place-items-center bg-gradient-to-br from-slate-50 to-blue-50 p-6 text-center"><div><FileText size={48} className="mx-auto text-blue-800"/><p className="mt-3 break-all text-sm font-bold text-slate-900">{name}</p><p className="mt-1 text-xs text-slate-500">{droppedMime || 'Document'}</p><a href={droppedUrl} download={name} className="mt-4 inline-flex rounded-lg bg-blue-900 px-3 py-2 text-xs font-semibold text-white">Download and open</a></div></div>]];
     }
-    if (['title', 'text', 'question', 'response', 'steps', 'workspace', 'footer', 'options', 'data'].includes(element.element_type)) return [[element.element_key, <PublishedTextFrame key={element.element_key} element={element} animationEffects={textPlaybackEffects} resolveBackgroundPreview={resolveBackgroundPreview} />]];
+    if (['title', 'text', 'question', 'response', 'steps', 'workspace', 'footer', 'options', 'data'].includes(element.element_type)) return [[element.element_key, <PublishedTextFrame key={element.element_key} element={element} animationEffects={textPlaybackEffects} resolveBackgroundPreview={passivePreview ? emptyBackgroundPreview : resolveBackgroundPreview} />]];
     if (element.element_type === 'simulation' && element.content_json?.labProject && typeof element.content_json.labProject === 'object') {
+      if (passivePreview) return [[element.element_key, <div key={element.element_key} className="grid h-full w-full place-items-center bg-[#09111d] text-sm font-semibold text-slate-300">Interactive Lab</div>]];
       const subject = (element.content_json.labProject as { subject?: unknown }).subject;
       const Frame = subject === 'chemistry' ? StudioLocalChemistryLabFrame : subject === 'mathematics' ? StudioLocalMathematicsLabFrame : subject === 'biology' ? StudioLocalBiologyLabFrame : StudioLocalPhysicsLabFrame;
       return [[element.element_key, <Frame
@@ -673,6 +691,7 @@ export default function StudioSessionPlayerPage() {
     if (cached.preferredScreenId && cached.release.manifest.screens.some((screen) => screen.screen_id === cached.preferredScreenId)) return cached.preferredScreenId;
     return [...cached.release.manifest.screens].sort((a, b) => a.display_order - b.display_order)[0]?.screen_id ?? null;
   });
+  const [usableScreenId, setUsableScreenId] = useState<number | null>(null);
   const [outgoingScreenId, setOutgoingScreenId] = useState<number | null>(null);
   const [loading, setLoading] = useState(!initialPreviewRef.current);
   const [error, setError] = useState('');
@@ -777,7 +796,7 @@ export default function StudioSessionPlayerPage() {
   const automaticSimulationElement = useMemo(() => studioAutomaticSimulationElement(screen), [screen]);
 
   useEffect(() => {
-    if (!release || !screenId) return;
+    if (!release || !screenId || usableScreenId !== screenId) return;
     void prepareSessionPreviewResources(
       release,
       async (mapping) => {
@@ -794,7 +813,11 @@ export default function StudioSessionPlayerPage() {
       },
       screenId,
     );
-  }, [previewMode, release, screenId]);
+  }, [previewMode, release, screenId, usableScreenId]);
+
+  useEffect(() => {
+    setUsableScreenId(null);
+  }, [screenId]);
 
   const gapBridges = useMemo(() => [...(release?.manifest.gap_bridges || [])]
     .filter((bridge) => bridge.source_screen_id === screenId)
@@ -2342,7 +2365,7 @@ export default function StudioSessionPlayerPage() {
                   className={`absolute inset-0 bg-slate-950 transition-opacity duration-200 ${active && !presenterMode ? 'studio-player-transition-screen' : ''} ${active ? 'z-20 opacity-100' : outgoing ? 'z-10 opacity-100 pointer-events-none' : 'z-0 opacity-0 pointer-events-none'}`}
                   aria-hidden={!active}
                 >
-                  <PublishedCanvas releaseId={release.id} screen={preparedScreen} previewMode={previewMode} passivePreview={!active} immersiveViewport={active && (fullScreen || audienceMode)} teacherAnnotations={active ? teacherAnnotations : []} annotationTool={active ? activeAnnotationTool : 'pointer'} annotationColor={annotationColor} annotationWidth={annotationWidth} onAnnotationsChange={active ? setTeacherAnnotations : () => undefined} onZoom={active ? openZoom : undefined} animationTimeline={active ? animationTimeline : undefined} animationStep={active ? animationStep : undefined} playbackCycle={active ? playbackCycle : undefined} animationNavigation={active ? animationNavigation : null} triggeredCueIds={active ? triggeredAnimationCueIds : new Set()} onTriggerElement={active ? triggerAnimationForElement : undefined} onMediaTime={active ? triggerAnimationAtMediaBookmark : undefined} />
+                  <PublishedCanvas releaseId={release.id} screen={preparedScreen} previewMode={previewMode} passivePreview={!active} immersiveViewport={active && (fullScreen || audienceMode)} teacherAnnotations={active ? teacherAnnotations : []} annotationTool={active ? activeAnnotationTool : 'pointer'} annotationColor={annotationColor} annotationWidth={annotationWidth} onAnnotationsChange={active ? setTeacherAnnotations : () => undefined} onZoom={active ? openZoom : undefined} animationTimeline={active ? animationTimeline : undefined} animationStep={active ? animationStep : undefined} playbackCycle={active ? playbackCycle : undefined} animationNavigation={active ? animationNavigation : null} triggeredCueIds={active ? triggeredAnimationCueIds : new Set()} onTriggerElement={active ? triggerAnimationForElement : undefined} onMediaTime={active ? triggerAnimationAtMediaBookmark : undefined} onContentReady={active ? setUsableScreenId : undefined} />
                 </div>;
               })}
             </div>

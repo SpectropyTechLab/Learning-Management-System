@@ -66,7 +66,28 @@ export const listStudioScreens = async (sessionId: number) => {
   return { ...result, screens: result.screens.map(restoreTableElementTypes) };
 };
 
-export const getStudioScreen = async (screenId: number) => restoreTableElementTypes(unwrap<StudioScreen>(await api.get(`/studio/screens/${screenId}`)));
+const pendingScreenSummaries = new Map<number, Promise<StudioScreenList>>();
+const pendingScreens = new Map<number, Promise<StudioScreen>>();
+
+export const listStudioScreenSummaries = (sessionId: number) => {
+  const existing = pendingScreenSummaries.get(sessionId);
+  if (existing) return existing;
+  const pending = api.get(`/studio/sessions/${sessionId}/screen-summaries`)
+    .then((response) => unwrap<StudioScreenList>(response))
+    .finally(() => pendingScreenSummaries.delete(sessionId));
+  pendingScreenSummaries.set(sessionId, pending);
+  return pending;
+};
+
+export const getStudioScreen = (screenId: number) => {
+  const existing = pendingScreens.get(screenId);
+  if (existing) return existing;
+  const pending = api.get(`/studio/screens/${screenId}`)
+    .then((response) => ({ ...restoreTableElementTypes(unwrap<StudioScreen>(response)), detail_loaded: true }))
+    .finally(() => pendingScreens.delete(screenId));
+  pendingScreens.set(screenId, pending);
+  return pending;
+};
 
 export const createBlankStudioScreen = async (sessionId: number, title = 'Untitled Screen') =>
   unwrap<StudioScreen>(

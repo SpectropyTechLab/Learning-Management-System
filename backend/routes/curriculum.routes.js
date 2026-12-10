@@ -49,6 +49,7 @@ export const requireCurriculumUpdate = checkPermission('curriculum.update');
 export const requireCurriculumDelete = checkPermission('curriculum.delete');
 
 router.use(
+  ['/boards', '/programs', '/grades', '/subjects', '/chapters', '/topics', '/subtopics'],
   authenticateToken,
   requireRole(['super_admin', 'content_authorizer', 'client_admin', 'school_owner', 'teacher', 'student']),
   attachClientContext,

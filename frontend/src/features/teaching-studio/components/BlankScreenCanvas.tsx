@@ -254,8 +254,22 @@ function BoundResource({ element, bounds, selected = false, cropRequestToken, mo
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
   const notifyReadyRef = useRef(() => onReadyRef.current?.());
-  const [resource, setResource] = useState<StudioResourceDetails | null>(null);
-  const [version, setVersion] = useState<StudioResourceVersion | null>(null);
+  const embeddedVersion = element.resource?.version ?? null;
+  const embeddedResource = useMemo(() => embeddedVersion && element.resource?.resource_type
+    ? {
+        id: element.resource.resource_id,
+        client_id: null,
+        name: element.resource.name || embeddedVersion.original_file_name || 'Resource',
+        description: null,
+        resource_type: element.resource.resource_type,
+        is_active: true,
+        created_at: '',
+        updated_at: '',
+        versions: [embeddedVersion],
+      } satisfies StudioResourceDetails
+    : null, [embeddedVersion, element.resource?.name, element.resource?.resource_id, element.resource?.resource_type]);
+  const [resource, setResource] = useState<StudioResourceDetails | null>(embeddedResource);
+  const [version, setVersion] = useState<StudioResourceVersion | null>(embeddedVersion);
   const [error, setError] = useState('');
   const [fullScreen, setFullScreen] = useState(false);
   const [cropping, setCropping] = useState(false);
@@ -327,9 +341,16 @@ function BoundResource({ element, bounds, selected = false, cropRequestToken, mo
       return;
     }
     let active = true;
+    setError('');
+    if (embeddedResource && embeddedVersion) {
+      setResource(embeddedResource);
+      setVersion(embeddedVersion);
+      return () => {
+        active = false;
+      };
+    }
     setResource(null);
     setVersion(null);
-    setError('');
     void (resourceCache?.getResourceDetails(resourceId, versionId) ?? getStudioResource(resourceId))
       .then((details) => {
         if (!active) return;
@@ -350,7 +371,7 @@ function BoundResource({ element, bounds, selected = false, cropRequestToken, mo
     return () => {
       active = false;
     };
-  }, [resourceCache, resourceId, versionId]);
+  }, [embeddedVersion, resourceCache, resourceId, versionId]);
 
   useEffect(() => {
     const syncFullScreen = () => setFullScreen(document.fullscreenElement === containerRef.current);
@@ -1803,10 +1824,10 @@ export default function BlankScreenCanvas({
           </div>
         )}
         {previewMode && screen && !screenContentReady ? (
-          <div className="absolute inset-0 z-40 grid place-items-center bg-slate-100/95" role="status" aria-live="polite">
-            <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm">
-              <LoaderCircle size={18} className="animate-spin text-blue-800" />
-              Preparing screen content…
+          <div className="pointer-events-none absolute right-3 top-3 z-40" role="status" aria-live="polite">
+            <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white/90 px-3 py-2 text-xs font-medium text-slate-700 shadow-sm backdrop-blur">
+              <LoaderCircle size={15} className="animate-spin text-blue-800" />
+              Preparing {pendingMediaElementIds.length || 1} asset{pendingMediaElementIds.length === 1 ? '' : 's'}…
             </div>
           </div>
         ) : null}

@@ -5,13 +5,13 @@ import { createTerm, getScreenTerms, getTopicTerms, listTerms, setScreenTerms, s
 const router = Router();
 const readers = requireRole(['super_admin', 'content_authorizer', 'client_admin', 'school_owner', 'teacher']);
 const authors = requireRole(['super_admin', 'content_authorizer']);
+const taxonomyAccess = [authenticateToken, attachClientContext, readers];
 
-router.use(authenticateToken, attachClientContext, readers);
-router.get('/studio/taxonomy', listTerms);
-router.post('/studio/taxonomy', authors, createTerm);
-router.get('/studio/topics/:topicId/taxonomy', getTopicTerms);
-router.put('/studio/topics/:topicId/taxonomy', authors, setTopicTerms);
-router.get('/studio/screens/:screenId/taxonomy', getScreenTerms);
-router.put('/studio/screens/:screenId/taxonomy', authors, setScreenTerms);
+router.get('/studio/taxonomy', ...taxonomyAccess, listTerms);
+router.post('/studio/taxonomy', ...taxonomyAccess, authors, createTerm);
+router.get('/studio/topics/:topicId/taxonomy', ...taxonomyAccess, getTopicTerms);
+router.put('/studio/topics/:topicId/taxonomy', ...taxonomyAccess, authors, setTopicTerms);
+router.get('/studio/screens/:screenId/taxonomy', ...taxonomyAccess, getScreenTerms);
+router.put('/studio/screens/:screenId/taxonomy', ...taxonomyAccess, authors, setScreenTerms);
 
 export default router;

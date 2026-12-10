@@ -42,6 +42,7 @@ import {
 const router = Router();
 
 router.use(
+  ['/exams', '/blueprints'],
   authenticateToken,
   attachClientContext,
   loadPermissions,

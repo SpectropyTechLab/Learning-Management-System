@@ -40,7 +40,8 @@ const expectForbidden = async (operation) => assert.rejects(
 );
 
 test('protected document routes reject an unauthenticated request', async () => {
-  const authenticationLayer = documentRouter.stack[0];
+  const protectedRoute = documentRouter.stack.find((layer) => layer.route);
+  const authenticationLayer = protectedRoute.route.stack[0];
   const response = {
     statusCode: 200,
     body: null,
@@ -64,7 +65,9 @@ test('document write routes reject teachers before Multer reads the upload', () 
 
   assert.ok(writeRoutes.length >= 6, 'all document write routes must be covered');
   for (const layer of writeRoutes) {
-    const firstHandler = layer.route.stack[0].handle;
+    // Route-level access is authenticate, client context, reader role, then
+    // author role. The author check must still run before Multer/body parsing.
+    const authorHandler = layer.route.stack[3].handle;
     let nextCalled = false;
     const response = {
       statusCode: 200,
@@ -72,7 +75,7 @@ test('document write routes reject teachers before Multer reads the upload', () 
       status(code) { this.statusCode = code; return this; },
       json(body) { this.body = body; return this; },
     };
-    firstHandler({ user: teacher }, response, () => { nextCalled = true; });
+    authorHandler({ user: teacher }, response, () => { nextCalled = true; });
     assert.equal(response.statusCode, 403, `${layer.route.path} must reject teacher writes`);
     assert.equal(nextCalled, false, `${layer.route.path} must stop before body parsing`);
   }

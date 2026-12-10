@@ -16,6 +16,18 @@ const TOKEN_SECONDS = Number.isFinite(rawTokenSeconds)
   ? Math.min(Math.max(rawTokenSeconds, 60), 900)
   : 300;
 const AUTHOR_ROLES = new Set(['super_admin', 'content_authorizer']);
+const PREVIEW_URL_SECONDS = 300;
+const PREVIEW_URL_REUSE_SECONDS = 240;
+const MAX_PREVIEW_URLS = 256;
+const previewUrlCache = new Map();
+
+const trimPreviewUrlCache = () => {
+  while (previewUrlCache.size > MAX_PREVIEW_URLS) {
+    const oldestKey = previewUrlCache.keys().next().value;
+    if (oldestKey === undefined) return;
+    previewUrlCache.delete(oldestKey);
+  }
+};
 
 const parseId = (value, label) => {
   const id = Number(value);
@@ -285,12 +297,31 @@ export const getRuntimePreview = async ({ versionId: rawVersionId, user, allowAu
     throw new AppError('Resource version not found', 404);
   }
   if (!version.storage_key) throw new AppError('This Resource version has no previewable file', 404);
-  const previewSeconds = 300;
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(version.storage_key, previewSeconds);
+  const now = Date.now();
+  const cacheKey = `${BUCKET}:${version.id}:${version.storage_key}`;
+  const cached = previewUrlCache.get(cacheKey);
+  if (cached && cached.reusableUntil > now && cached.signedExpiresAt > now) {
+    previewUrlCache.delete(cacheKey);
+    previewUrlCache.set(cacheKey, cached);
+    return {
+      url: cached.url,
+      expires_in_seconds: Math.max(1, Math.floor((cached.signedExpiresAt - now) / 1_000)),
+      mime_type: version.mime_type,
+    };
+  }
+  previewUrlCache.delete(cacheKey);
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(version.storage_key, PREVIEW_URL_SECONDS);
   if (error || !data?.signedUrl) throw new AppError('Unable to create Resource preview link', 502);
+  const signedExpiresAt = now + PREVIEW_URL_SECONDS * 1_000;
+  previewUrlCache.set(cacheKey, {
+    url: data.signedUrl,
+    signedExpiresAt,
+    reusableUntil: now + PREVIEW_URL_REUSE_SECONDS * 1_000,
+  });
+  trimPreviewUrlCache();
   return {
     url: data.signedUrl,
-    expires_in_seconds: previewSeconds,
+    expires_in_seconds: PREVIEW_URL_SECONDS,
     mime_type: version.mime_type,
   };
 };

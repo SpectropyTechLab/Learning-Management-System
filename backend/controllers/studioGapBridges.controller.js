@@ -10,6 +10,7 @@ const respond = (action) => async (req, res) => {
 };
 
 export const listGapBridges = respond((req) => gapBridges.listGapBridges({ screenId: req.params.screenId, user: req.user }));
+export const listSessionGapBridges = respond((req) => gapBridges.listSessionGapBridges({ sessionId: req.params.sessionId, user: req.user }));
 export const createExternalGapBridge = respond((req) => gapBridges.createExternalGapBridge({ screenId: req.params.screenId, body: req.body, user: req.user }));
 export const createChildGapBridge = respond((req) => gapBridges.createChildGapBridge({ screenId: req.params.screenId, body: req.body, user: req.user }));
 export const updateGapBridge = respond((req) => gapBridges.updateGapBridge({ gapBridgeId: req.params.gapBridgeId, body: req.body, user: req.user }));
