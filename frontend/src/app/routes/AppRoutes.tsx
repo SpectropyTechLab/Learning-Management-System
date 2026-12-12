@@ -8,6 +8,7 @@ import ProtectedRoute from './ProtectedRoute';
 // Auth pages
 import LoginPage from '@/pages/auth/LoginPage';
 import LandingPage from '@/pages/auth/LandingPage';
+import ContactPage from '@/pages/auth/ContactPage';
 
 // Common
 import Unauthorized from '@/pages/auth/Unauthorized';
@@ -133,6 +134,7 @@ export default function AppRoutes() {
       <Routes>
       {/* Public Routes */}
       <Route path="/" element={<LandingPage />} />
+      <Route path="/contact" element={<ContactPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/courses" element={<Courses />} />
       <Route path="/content/:contentId" element={<ContentViewer />} />
