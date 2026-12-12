@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import logo from "/spectropy_logo.png";
 import EventsPage from './Eventspage';
@@ -618,12 +618,12 @@ const LandingPage: React.FC = () => {
                         </button>
 
                         {/* USER REQUEST 6: Contact Button */}
-                        <button
-                            onClick={() => scrollToSection('contact-footer')}
+                        <Link
+                            to="/contact"
                             className="text-sm font-semibold text-slate-600 transition-colors hover:text-[#0b2b5d]"
                         >
                             Contact
-                        </button>
+                        </Link>
 
                         {/* USER REQUEST 7: Login with Web Apps Dropdown */}
                         <div className="relative">
@@ -683,12 +683,12 @@ const LandingPage: React.FC = () => {
                         >
                             Client Services
                         </button>
-                        <button
-                            onClick={() => scrollToSection('contact-footer')}
+                        <Link
+                            to="/contact"
                             className="border-b border-slate-100 py-2 text-left font-medium text-slate-700"
                         >
                             Contact
-                        </button>
+                        </Link>
                         <div className="rounded-2xl bg-slate-50 p-4">
                             <span className="text-xs font-bold uppercase text-slate-400">Quick Access</span>
                             <div className="mt-3 grid gap-3">
@@ -826,12 +826,12 @@ const LandingPage: React.FC = () => {
                                             >
                                                 Book a school demo
                                             </a>
-                                            <a
-                                                href="mailto:contact@spectropy.com?subject=School%20academic%20partnership%20enquiry"
+                                            <Link
+                                                to="/contact"
                                                 className="rounded-xl border border-white/25 bg-white/10 px-6 py-3 text-center text-sm font-bold text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                                             >
                                                 Send an enquiry
-                                            </a>
+                                            </Link>
                                         </div>
                                     </div>
 
