@@ -1,3 +1,4 @@
+import AdmZip from 'adm-zip';
 import mammoth from 'mammoth';
 import { load } from 'cheerio';
 import { AppError } from '../utils/errors.js';
@@ -158,13 +159,30 @@ const tableText = (section) => (section?.blocks || []).map((block) => {
   return block.text || '';
 }).filter(Boolean).join('\n');
 
+const compactScreenScriptDocx = (buffer) => {
+  const archive = new AdmZip(buffer);
+  const document = archive.getEntry('word/document.xml');
+  if (!document || document.header.size < 1024 * 1024) return buffer;
+
+  // These Word presentation properties do not contribute to the imported blocks.
+  // Keep styles, numbering, merged cells and vertical alignment of text runs.
+  const presentationTags = /<w:(?:rFonts|spacing|shd|bottom|right|left|top|tcW|vAlign|szCs|bCs|sz|color|gridCol|cantSplit)\b[^<>]*\/>/g;
+  const xml = document.getData().toString('utf8');
+  const compacted = xml.replace(presentationTags, '');
+  archive.updateFile(document.entryName, Buffer.from(compacted));
+  return archive.toBuffer();
+};
+
 const parseV2ScreenScripts = async (file) => {
+  const embeddedImages = new Map();
   const result = await mammoth.convertToHtml(
     { buffer: file.buffer },
     {
-      convertImage: mammoth.images.imgElement(async (image) => ({
-        src: `data:${image.contentType};base64,${await image.read('base64')}`,
-      })),
+      convertImage: mammoth.images.imgElement((image) => {
+        const reference = `studio-script-image-${embeddedImages.size}`;
+        embeddedImages.set(reference, image);
+        return { src: reference };
+      }),
     },
   );
   const $ = load(result.value);
@@ -175,7 +193,10 @@ const parseV2ScreenScripts = async (file) => {
   $('body').children().each((_, node) => {
     if (stopped) return;
     const tag = String(node.tagName || '').toLowerCase();
-    const text = normalizeHeading(structuredText($, node));
+    // Tables and lists are read cell by cell or item by item below.
+    const text = section && (tag === 'table' || tag === 'ul' || tag === 'ol')
+      ? ''
+      : normalizeHeading(structuredText($, node));
     if (/^h1$/.test(tag) && /^4\.\s*Exit assessment/i.test(text)) {
       stopped = true;
       return;
@@ -226,6 +247,23 @@ const parseV2ScreenScripts = async (file) => {
     if (text) section.blocks.push({ type: 'paragraph', text });
   });
   if (!scripts.length) return null;
+  // Keep base64 out of the HTML and DOM. Decode only images used by imported sections.
+  const messages = result.messages.map((message) => String(message.message || message));
+  for (const script of scripts) {
+    for (const item of script.sections) {
+      for (const block of item.blocks) {
+        if (block.type !== 'image') continue;
+        const image = embeddedImages.get(block.src);
+        try {
+          block.src = `data:${image.contentType};base64,${await image.readAsBase64String()}`;
+        } catch (error) {
+          block.src = '';
+          messages.push(`Unable to read a layout image in ${script.screen_key}: ${error.message}`);
+        }
+      }
+      item.blocks = item.blocks.filter((block) => block.type !== 'image' || block.src);
+    }
+  }
   scripts.forEach((script) => {
     const byLabel = new Map(script.sections.map((item) => [normalizeHeading(item.label).toLowerCase(), item]));
     const sectionText = (label) => tableText(byLabel.get(label.toLowerCase()));
@@ -238,15 +276,14 @@ const parseV2ScreenScripts = async (file) => {
   });
   return {
     scripts,
-    messages: result.messages
-      .map((message) => String(message.message || message))
-      .filter((message) => !/Unrecognised paragraph style:\s*'Title'/i.test(message)),
+    messages: messages.filter((message) => !/Unrecognised paragraph style:\s*'Title'/i.test(message)),
   };
 };
 
 export const parseScreenScriptDocx = async (file) => {
   assertDocx(file);
   try {
+    file = { ...file, buffer: compactScreenScriptDocx(file.buffer) };
     const modern = await parseV2ScreenScripts(file);
     if (modern) {
       const duplicateKeys = modern.scripts.map((script) => script.screen_key)

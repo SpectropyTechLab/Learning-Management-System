@@ -138,6 +138,8 @@ export default function AppRoutes() {
       {/* Public Routes */}
       <Route path="/" element={<LandingPage />} />
       <Route path="/ai-classroom" element={<AiClassroomPage />} />
+      <Route path="/ai-classroom/future-foundation/:grade/:subject/:chapterId" element={<AiClassroomChapterPage />} />
+      <Route path="/ai-classroom/future-foundation/:grade/:subject/:chapterId/:sessionId" element={<AiClassroomSessionPage />} />
       <Route path="/ai-classroom/:exam/:subject/:chapterId" element={<AiClassroomChapterPage />} />
       <Route path="/ai-classroom/:exam/:subject/:chapterId/:sessionId" element={<AiClassroomSessionPage />} />
       <Route path="/contact" element={<ContactPage />} />
