@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { Document, HeadingLevel, Packer, Paragraph, Table, TableCell, TableRow, TextRun } from 'docx';
+import { Document, HeadingLevel, ImageRun, Packer, Paragraph, Table, TableCell, TableRow, TextRun } from 'docx';
 import router from '../routes/studioDocuments.routes.js';
 import {
   SCREEN_SCRIPT_FIELDS,
@@ -80,6 +80,7 @@ test('Screen Script DOCX parser stops before later production-prompt duplicates'
   assert.deepEqual(SCREEN_SCRIPT_FIELDS.every((field) => parsed.scripts[0][field]), true);
 });
 test('Screen Script v2 parser preserves required sections and table cells', async () => {
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aQwAAAABJRU5ErkJggg==';
   const table = (heading) => [
     new Paragraph({ text: heading, heading: HeadingLevel.HEADING_3 }),
     new Table({ rows: [
@@ -92,6 +93,9 @@ test('Screen Script v2 parser preserves required sections and table cells', asyn
     new Paragraph({ text: 'S01-01 | Inertia', heading: HeadingLevel.HEADING_2 }),
     new Paragraph('00:00–04:00 | Pedagogy: inquiry'),
     ...table('Layout Skeleton (in detail)'),
+    new Paragraph({ children: [new ImageRun({
+      type: 'png', data: Buffer.from(png, 'base64'), transformation: { width: 20, height: 20 },
+    })] }),
     ...table('Title'),
     ...table('Overall Screen Content'),
     ...table('Animation Timeline'),
@@ -107,4 +111,5 @@ test('Screen Script v2 parser preserves required sections and table cells', asyn
   assert.equal(parsed.scripts[0].sections.length, 5);
   assert.deepEqual(parsed.scripts[0].sections[0].blocks[0].columns, ['Column A', 'Column B']);
   assert.deepEqual(parsed.scripts[0].sections[0].blocks[0].rows, [['x^{2} + y_{1}', 'Value B']]);
+  assert.equal(parsed.scripts[0].sections[0].blocks[1].src, `data:image/png;base64,${png}`);
 });
