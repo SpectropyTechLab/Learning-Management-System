@@ -291,7 +291,9 @@ test('Insert ribbon uploads or picks filtered Resources and places them without 
   for (const label of ['Image', 'Video', 'Simulation', 'External Link', 'ZIP', 'SCORM', '3D Model']) {
     assert.match(buttons, new RegExp(`label: '${label}'`));
   }
-  assert.match(buttons, />\s*Upload\s*</);
+  assert.match(buttons, /openType === 'simulation' \? 'One simulation' : 'Upload'/);
+  assert.match(buttons, /Bulk import ZIP/);
+  assert.match(editor, /<SimulationBulkImportDialog/);
   assert.match(buttons, /From Resource/);
   assert.match(editor, /const placeResourceDirectly/);
   assert.match(editor, /slotId: `free-\$\{id\}`/);

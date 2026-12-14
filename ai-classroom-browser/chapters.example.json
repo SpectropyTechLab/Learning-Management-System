@@ -1,0 +1,4 @@
+{
+  "jee": { "physics": { "current-electricity": "jee/physics/current-electricity/index.html" }, "chemistry": {}, "maths": {} },
+  "neet": { "physics": { "current-electricity": "neet/physics/current-electricity/index.html" }, "chemistry": {}, "biology": {} }
+}

@@ -38,9 +38,10 @@ type Props = {
   disabled?: boolean;
   onUpload: (type: InsertResourceType) => void;
   onFromResource: (type: InsertResourceType) => void;
+  onBulkSimulationImport?: () => void;
 };
 
-export default function StudioInsertResourceButtons({ disabled, onUpload, onFromResource }: Props) {
+export default function StudioInsertResourceButtons({ disabled, onUpload, onFromResource, onBulkSimulationImport }: Props) {
   const [openType, setOpenType] = useState<InsertResourceType | null>(null);
   const [menuPosition, setMenuPosition] = useState({ left: 0, top: 0 });
   const rootRef = useRef<HTMLDivElement>(null);
@@ -75,11 +76,12 @@ export default function StudioInsertResourceButtons({ disabled, onUpload, onFrom
     setOpenType(type);
   };
 
-  const choose = (action: 'upload' | 'resource') => {
+  const choose = (action: 'upload' | 'resource' | 'bulk') => {
     if (!openType) return;
     const type = openType;
     setOpenType(null);
-    if (action === 'upload') onUpload(type);
+    if (action === 'bulk') onBulkSimulationImport?.();
+    else if (action === 'upload') onUpload(type);
     else onFromResource(type);
   };
 
@@ -112,12 +114,10 @@ export default function StudioInsertResourceButtons({ disabled, onUpload, onFrom
             >
               <button type="button" role="menuitem" onClick={() => choose('upload')} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-blue-50">
                 <UploadCloud size={16} className="text-blue-800" />
-                Upload
+                {openType === 'simulation' ? 'One simulation' : 'Upload'}
               </button>
-              <button type="button" role="menuitem" onClick={() => choose('resource')} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-blue-50">
-                <Library size={16} className="text-blue-800" />
-                From Resource
-              </button>
+              {openType === 'simulation' ? <button type="button" role="menuitem" onClick={() => choose('bulk')} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-violet-50"><Archive size={16} className="text-violet-800" />Bulk import ZIP</button> : null}
+              <button type="button" role="menuitem" onClick={() => choose('resource')} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-blue-50"><Library size={16} className="text-blue-800" />From Resource</button>
             </div>,
             document.body,
           )

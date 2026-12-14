@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { Sparkles } from 'lucide-react';
 import logo from "/spectropy_logo.png";
 import EventsPage from './Eventspage';
 import FutureFoundationSlider from './FutureFoundationSlider';
@@ -593,15 +594,25 @@ const LandingPage: React.FC = () => {
                     </button>
 
                     {/* Desktop Nav */}
-                    <nav className="hidden items-center space-x-4 lg:flex xl:space-x-6">
+                    <nav className="hidden items-center gap-2 lg:flex xl:gap-5">
                         {navItems.map((item) => (
-                            <button
-                                key={item.label}
-                                onClick={() => scrollToSection(item.target)}
-                                className="text-sm font-semibold text-slate-600 transition-colors hover:text-[#0b2b5d]"
-                            >
-                                {item.label}
-                            </button>
+                            <React.Fragment key={item.label}>
+                                <button
+                                    onClick={() => scrollToSection(item.target)}
+                                    className="text-sm font-semibold text-slate-600 transition-colors hover:text-[#0b2b5d]"
+                                >
+                                    {item.label}
+                                </button>
+                                {item.label === 'Home' && <button
+                                    type="button"
+                                    onClick={() => navigate('/ai-classroom')}
+                                    className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-cyan-300 bg-gradient-to-r from-cyan-50 to-sky-50 px-3 py-2 text-sm font-extrabold text-[#0b2b5d] shadow-[0_3px_13px_rgba(11,43,93,.10)] transition-all hover:-translate-y-0.5 hover:border-cyan-400 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                                >
+                                    <Sparkles size={17} className="text-sky-600" aria-hidden="true" />
+                                    AI Classroom
+                                    <span className="rounded-full bg-cyan-100 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-[#0b2b5d]">New</span>
+                                </button>}
+                            </React.Fragment>
                         ))}
                         <button
                             onClick={() => openModal('Awards/Rewards')}
@@ -663,13 +674,22 @@ const LandingPage: React.FC = () => {
                     <div className="absolute left-0 top-full w-full border-t border-slate-100 bg-white shadow-xl lg:hidden">
                         <div className="mx-auto flex max-h-[calc(100vh-5rem)] w-full max-w-7xl flex-col gap-4 overflow-y-auto px-4 py-4">
                         {navItems.map((item) => (
-                            <button
-                                key={item.label}
-                                onClick={() => scrollToSection(item.target)}
-                                className="border-b border-slate-100 py-2 text-left font-medium text-slate-700"
-                            >
-                                {item.label}
-                            </button>
+                            <React.Fragment key={item.label}>
+                                <button
+                                    onClick={() => scrollToSection(item.target)}
+                                    className="border-b border-slate-100 py-2 text-left font-medium text-slate-700"
+                                >
+                                    {item.label}
+                                </button>
+                                {item.label === 'Home' && <button
+                                    type="button"
+                                    onClick={() => { setIsMobileMenuOpen(false); navigate('/ai-classroom'); }}
+                                    className="flex items-center gap-2 rounded-xl border border-cyan-300 bg-cyan-50 px-3 py-2.5 text-left font-bold text-[#0b2b5d]"
+                                >
+                                    <Sparkles size={17} className="text-sky-600" aria-hidden="true" /> AI Classroom
+                                    <span className="ml-auto rounded-full bg-cyan-100 px-2 py-0.5 text-[10px] uppercase tracking-wide">New</span>
+                                </button>}
+                            </React.Fragment>
                         ))}
                         <button
                             onClick={() => openModal('Awards/Rewards')}

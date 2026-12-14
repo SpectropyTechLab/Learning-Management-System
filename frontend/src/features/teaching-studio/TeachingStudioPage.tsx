@@ -115,6 +115,7 @@ import StudioAdaptiveRibbon, { type StudioRibbonGroup } from './components/Studi
 import StudioClipboardGroup from './components/StudioClipboardGroup';
 import PasteOptionsMenu from './components/PasteOptionsMenu';
 import PptxImportDialog from './importing/ui/PptxImportDialog';
+import SimulationBulkImportDialog from './components/SimulationBulkImportDialog';
 import { exportPptx } from './api/studioPptxImportApi';
 import StudioElementContextMenu from './components/StudioElementContextMenu';
 import {
@@ -557,6 +558,7 @@ export default function TeachingStudioPage() {
   const [resourceUploadOpen, setResourceUploadOpen] = useState(false);
   const [assetCatalogOpen, setAssetCatalogOpen] = useState(false);
   const [pptxImportOpen, setPptxImportOpen] = useState(false);
+  const [simulationBulkImportOpen, setSimulationBulkImportOpen] = useState(false);
   const [layoutGalleryOpen, setLayoutGalleryOpen] = useState(false);
   const [zoomDialogMode, setZoomDialogMode] = useState<StudioZoomMode | null>(null);
   const [selectedGapBridgeId, setSelectedGapBridgeId] = useState<number | null>(null);
@@ -7149,6 +7151,7 @@ export default function TeachingStudioPage() {
             content: (
               <StudioInsertResourceButtons
                 disabled={editorReadOnly || !selectedScreen}
+                onBulkSimulationImport={() => setSimulationBulkImportOpen(true)}
                 onUpload={(type) => {
                   setInsertResourceType(type);
                   setResourceUploadOpen(true);
@@ -12006,6 +12009,22 @@ export default function TeachingStudioPage() {
             toast.success(
               `Imported ${result.report.counts.screens} PowerPoint slide${result.report.counts.screens === 1 ? '' : 's'} as editable Screens.`,
             );
+          }}
+        />
+      ) : null}
+      {simulationBulkImportOpen && sessionId ? (
+        <SimulationBulkImportDialog
+          sessionId={sessionId}
+          onClose={() => setSimulationBulkImportOpen(false)}
+          onImported={async (result) => {
+            const firstScreenId = result.imported[0]?.screen_id;
+            if (firstScreenId) {
+              const next = new URLSearchParams(searchParams);
+              next.set('screen', String(firstScreenId));
+              setSearchParams(next, { replace: true });
+            }
+            await loadScreens();
+            toast.success(`Imported ${result.counts.simulations} external simulation${result.counts.simulations === 1 ? '' : 's'} into this Session.`);
           }}
         />
       ) : null}

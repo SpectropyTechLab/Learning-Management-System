@@ -1,0 +1,15 @@
+{
+  "name": "spectropy-ai-classroom-browser",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "playwright": "1.66.0",
+    "ws": "^8.23.2"
+  }
+}
