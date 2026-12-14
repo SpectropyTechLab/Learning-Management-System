@@ -1,0 +1,116 @@
+# Digital Studio data model
+
+[Developer guide](DEVELOPER_DOCUMENTATION.md) · [Authoring](AUTHORING.md) · [Resources and delivery](RESOURCES_AND_DELIVERY.md) · [API](API.md)
+
+PostgreSQL stores Studio entities in the `public` schema. Supabase Storage contains bytes referenced by row metadata. The source below describes the repository migration chain. Check an environment's applied migrations before interpreting its live schema.
+
+## Relationship map
+
+```mermaid
+erDiagram
+  BOARDS ||--o{ PROGRAMS : includes
+  PROGRAMS ||--o{ GRADES : includes
+  GRADES ||--o{ SUBJECTS : includes
+  SUBJECTS ||--o{ CHAPTERS : includes
+  CHAPTERS ||--o{ TOPICS : includes
+  TOPICS ||--o{ SUBTOPICS : includes
+  SUBTOPICS ||--o{ SESSIONS : schedules
+  CHAPTERS ||--o{ CHAPTER_CURRICULUM_DOCUMENTS : versions
+  SESSIONS ||--o{ SESSION_DOCUMENTS : versions
+  SESSIONS ||--o{ SCREENS : contains
+  LAYOUTS o|--o{ SCREENS : frames
+  SCREENS ||--o{ SCREEN_ELEMENTS : contains
+  SCREENS ||--o{ SCREEN_SCRIPT_REVISIONS : scripts
+  SCREENS ||--o{ RESOURCE_MAPPINGS : uses
+  RESOURCES ||--o{ RESOURCE_VERSIONS : versions
+  RESOURCE_VERSIONS ||--o{ RESOURCE_MAPPINGS : pinned
+  SCREENS ||--o{ GAP_BRIDGES : originates
+  SESSIONS ||--o{ SESSION_VALIDATIONS : validates
+  SESSION_VALIDATIONS ||--o{ SESSION_AUTHORIZATIONS : reviews
+  SESSIONS ||--o{ SESSION_RELEASES : publishes
+  SESSION_RELEASES ||--o{ STUDIO_BRANCH_RUNS : starts
+  STUDIO_BRANCH_RUNS ||--o{ STUDIO_BRANCH_CHECKPOINTS : records
+  RESOURCE_VERSIONS ||--o{ STUDIO_SCORM_ATTEMPTS : launches
+  STUDIO_SCORM_ATTEMPTS ||--o{ STUDIO_SCORM_SCO_STATES : tracks
+```
+
+## Persistence and integrity
+
+| Entities | Write path and constraints |
+| --- | --- |
+| Curriculum and Sessions | Curriculum services scope academic structure to platform/client/school or assignments. Studio Session create validates the hierarchy and allocates a positive number unique in its subtopic. Session update checks revision and draft status. A trigger validates curriculum ownership. |
+| `layouts`, `screens`, `screen_elements`, `screen_tags`, `screen_branches` | Layout definitions version by tenant/key; built-in defaults are protected from normal updates. Screens pin layout IDs. Draft Screen edits save an ordered element set, tags, and associated resource/Zoom mappings transactionally. Element keys are unique per Screen. Main screen numbers are unique per Session. Tags support lookup/metadata; branch records link playable destinations. |
+| `screen_sections`, `screen_section_members`, `screen_zoom_links` | Section names are unique in a Session; member order is unique per section. Triggers enforce same-Session member/source relationships. Zoom links are unique per source Screen/element and validate the configured target. |
+| `gap_bridges` | Child versus external shape is checked in SQL. Child ownership is unique; parent/child kind and Session context are constrained. Names and order are unique in the origin context. Author mutations check source revision and handle child movement/deletion transactionally. |
+| `session_documents`, `screen_script_revisions`, `chapter_curriculum_documents` | One current row per applicable owner/document type and unique revision number. Original upload records carry Storage location, MIME, size and SHA-256. Plans and scripts also store JSON structured content. Services create a new current revision and supersede the previous one. Database triggers protect document/script revisions and enforce script-to-Session ownership. |
+| `resources`, `resource_versions`, `resource_mappings` | Resource identity and latest pointer live separately from version metadata. Version number is unique within a Resource. Composite relationships keep mappings tied to the same Resource/version. The `(screen_id, element_id)` usage key is unique. Freeform rendering uses per-element placement identity. Usage checks cover draft placements and immutable release references. |
+| `studio_taxonomy_terms`, association tables | Terms identify scope/type/code and have active state. Topic and Screen associations reference term IDs with type/routing validation in the service. |
+| `session_validations`, `session_authorizations`, `session_releases` | Validation records bind exact revision/document/Screen state. One current authorization applies to the Session and is invalidated on revision change. A release number is unique per Session, as is the released Session revision. Release rows carry immutable JSON manifests and validation/authorization references; a trigger protects release data. |
+| `studio_branch_runs`, `studio_branch_checkpoints` | Persisted teacher run references a release and current Screen; ordered checkpoints contain origin and destination state. The DB enforces one active checkpoint at a depth and protects origin consistency. |
+| `studio_scorm_attempts`, `studio_scorm_sco_states` | User/version/attempt-number identity scopes attempts. One state row per attempt/SCO records normalized CMI JSON, completion/score and timing fields. Resume and navigation read/update scoped attempt and SCO data. |
+
+## Column reference
+
+`*` marks a required column in the migration definitions. Identity, defaults, indexes, check constraints, foreign keys, and composite requirements remain in the linked migration SQL. Fields below incorporate Studio column adds/removals found in that chain.
+
+### Curriculum and authored content
+
+| Table | Columns and types | Schema |
+| --- | --- | --- |
+| `boards` | `id integer *`, `client_id integer`, `name character varying(120) *`, `code character varying(40) *`, `description text`, `is_active boolean *`, `created_at timestamp with time zone *`, `updated_at timestamp with time zone *` | [20261028 cloud sync 20261028](../../supabase/migrations/20261028072933_cloud_sync_20261028.sql) |
+| `programs` | `id integer *`, `client_id integer`, `name character varying(120) *`, `code character varying(40) *`, `is_active boolean`, `created_at timestamp with time zone`, `updated_at timestamp with time zone`, `school_id integer`, `board_id integer` | [20261014 cloud public schema](../../supabase/migrations/20261014000001_cloud_public_schema.sql), [20261028 day3 foundations](../../supabase/migrations/20261028150000_studio_day3_foundations.sql) |
+| `grades` | `id integer *`, `program_id integer *`, `grade_number integer *`, `is_active boolean`, `created_at timestamp with time zone`, `updated_at timestamp with time zone` | [20261014 cloud public schema](../../supabase/migrations/20261014000001_cloud_public_schema.sql) |
+| `subjects` | `id integer *`, `client_id integer`, `name character varying(100) *`, `code character varying(20) *`, `description text`, `display_order integer`, `is_active boolean`, `created_at timestamp with time zone`, `grade_id integer` | [20261014 cloud public schema](../../supabase/migrations/20261014000001_cloud_public_schema.sql) |
+| `chapters` | `id integer *`, `subject_id integer *`, `name character varying(200) *`, `chapter_number integer *`, `description text`, `is_active boolean`, `created_at timestamp with time zone` | [20261014 cloud public schema](../../supabase/migrations/20261014000001_cloud_public_schema.sql) |
+| `topics` | `id integer *`, `chapter_id integer *`, `name character varying(200) *`, `topic_number integer *`, `is_active boolean`, `created_at timestamp with time zone` | [20261014 cloud public schema](../../supabase/migrations/20261014000001_cloud_public_schema.sql) |
+| `subtopics` | `id integer *`, `topic_id integer *`, `name character varying(200) *`, `description text`, `display_order integer *`, `is_active boolean *`, `created_at timestamp with time zone *`, `updated_at timestamp with time zone *` | [20261028 cloud sync 20261028](../../supabase/migrations/20261028072933_cloud_sync_20261028.sql) |
+| `sessions` | `id integer *`, `client_id integer`, `subtopic_id integer *`, `title character varying(250) *`, `description text`, `status character varying(30) *`, `approval_comment text`, `submitted_by integer`, `submitted_at timestamp with time zone`, `approved_by integer`, `approved_at timestamp with time zone`, `published_at timestamp with time zone`, `created_by integer`, `created_at timestamp with time zone *`, `updated_at timestamp with time zone *`, `session_number integer *`, `revision_no integer *` | [20261028 cloud sync 20261028](../../supabase/migrations/20261028072933_cloud_sync_20261028.sql), [20261028 day3 foundations](../../supabase/migrations/20261028150000_studio_day3_foundations.sql), [20261028 day4 api support](../../supabase/migrations/20261028180000_studio_day4_api_support.sql), [20261029 day5 persistence](../../supabase/migrations/20261029100000_studio_day5_persistence.sql) |
+| `layouts` | `id integer *`, `client_id integer`, `name character varying(150) *`, `description text`, `layout_data_json jsonb *`, `thumbnail_url text`, `is_default boolean *`, `is_active boolean *`, `created_by integer`, `created_at timestamp with time zone *`, `updated_at timestamp with time zone *`, `layout_key varchar(40) *`, `version_no integer *`, `canvas_width integer *`, `canvas_height integer *`, `safe_margin integer *` | [20261028 cloud sync 20261028](../../supabase/migrations/20261028072933_cloud_sync_20261028.sql), [20261028 day3 foundations](../../supabase/migrations/20261028150000_studio_day3_foundations.sql) |
+| `screens` | `id integer *`, `client_id integer`, `session_id integer *`, `title character varying(250) *`, `screen_number integer`, `layout_id integer`, `screen_settings_json jsonb *`, `display_order integer *`, `created_by integer`, `created_at timestamp with time zone *`, `updated_at timestamp with time zone *`, `creation_mode varchar(20) *`, `revision_no integer *`, `screen_kind varchar(30) *`, `parent_screen_id integer` | [20261028 cloud sync 20261028](../../supabase/migrations/20261028072933_cloud_sync_20261028.sql), [20261028 day3 foundations](../../supabase/migrations/20261028150000_studio_day3_foundations.sql), [20261028 day4 api support](../../supabase/migrations/20261028180000_studio_day4_api_support.sql), [20261127 gap bridge foundations](../../supabase/migrations/20261127100000_studio_gap_bridge_foundations.sql) |
+| `screen_elements` | `id bigserial *`, `screen_id integer *`, `element_key text *`, `slot_id text`, `element_type varchar(30) *`, `content_json jsonb *`, `position_json jsonb *`, `display_order integer *`, `created_at timestamptz *`, `updated_at timestamptz *` | [20261028 day3 foundations](../../supabase/migrations/20261028150000_studio_day3_foundations.sql), [20261106 math shape elements](../../supabase/migrations/20261106130000_studio_math_shape_elements.sql), [20261107 mvp1 advanced presentation](../../supabase/migrations/20261107100000_studio_mvp1_advanced_presentation.sql) |
+| `screen_tags` | `screen_id integer *`, `tag text *`, `created_at timestamptz *` | [20261028 day3 foundations](../../supabase/migrations/20261028150000_studio_day3_foundations.sql) |
+| `screen_branches` | `id bigserial *`, `session_id integer *`, `branch_key text *`, `source_screen_id integer *`, `destination_screen_id integer *`, `trigger_kind varchar(20) *`, `trigger_config_json jsonb *`, `return_screen_id integer *`, `restore_screen_state boolean *`, `restore_session_state boolean *`, `display_order integer *`, `created_at timestamptz *`, `updated_at timestamptz *` | [20261028 day3 foundations](../../supabase/migrations/20261028150000_studio_day3_foundations.sql) |
+| `screen_sections` | `id bigserial *`, `session_id integer *`, `name varchar(160) *`, `display_order integer *`, `created_by integer`, `created_at timestamptz *`, `updated_at timestamptz *` | [20261107 mvp1 advanced presentation](../../supabase/migrations/20261107100000_studio_mvp1_advanced_presentation.sql) |
+| `screen_section_members` | `section_id bigint *`, `screen_id integer *`, `display_order integer *`, `created_at timestamptz *` | [20261107 mvp1 advanced presentation](../../supabase/migrations/20261107100000_studio_mvp1_advanced_presentation.sql) |
+| `screen_zoom_links` | `id bigserial *`, `source_screen_id integer *`, `element_id text *`, `session_id integer *`, `zoom_kind varchar(20) *`, `target_screen_id integer`, `target_section_id bigint`, `return_to_zoom boolean *`, `transition_enabled boolean *`, `transition_duration_ms integer *`, `thumbnail_mode varchar(20) *`, `custom_thumbnail_url text`, `created_at timestamptz *`, `updated_at timestamptz *` | [20261107 mvp1 advanced presentation](../../supabase/migrations/20261107100000_studio_mvp1_advanced_presentation.sql) |
+| `gap_bridges` | `id bigserial *`, `source_session_id integer *`, `source_screen_id integer *`, `name varchar(120) *`, `target_kind varchar(20) *`, `child_screen_id integer`, `external_session_id integer`, `external_screen_id integer`, `display_order integer *`, `created_by integer`, `created_at timestamptz *`, `updated_at timestamptz *` | [20261127 gap bridge foundations](../../supabase/migrations/20261127100000_studio_gap_bridge_foundations.sql) |
+
+### Document and resource revisions
+
+| Table | Columns and types | Schema |
+| --- | --- | --- |
+| `session_documents` | `id bigserial *`, `session_id integer *`, `document_type varchar(30) *`, `revision_no integer *`, `source_mode varchar(20) *`, `storage_key text`, `original_file_name text`, `content_type varchar(255)`, `size_bytes bigint`, `content_sha256 char(64)`, `manual_content jsonb`, `metadata_json jsonb *`, `is_current boolean *`, `created_by integer`, `created_at timestamptz *`, `structured_content jsonb` | [20261028 day3 foundations](../../supabase/migrations/20261028150000_studio_day3_foundations.sql), [20261102 day10 documents](../../supabase/migrations/20261102100000_studio_day10_documents.sql) |
+| `screen_script_revisions` | `id bigserial *`, `session_id integer *`, `screen_id integer *`, `revision_no integer *`, `source_mode varchar(20) *`, `source_document_id bigint`, `content_json jsonb *`, `is_current boolean *`, `created_by integer`, `created_at timestamptz *` | [20261102 day10 documents](../../supabase/migrations/20261102100000_studio_day10_documents.sql) |
+| `chapter_curriculum_documents` | `id bigserial *`, `chapter_id integer *`, `revision_no integer *`, `storage_key text *`, `original_file_name text *`, `content_type varchar(255) *`, `size_bytes bigint *`, `content_sha256 char(64) *`, `metadata_json jsonb *`, `is_current boolean *`, `created_by integer`, `created_at timestamptz *` | [20261102 day10 documents](../../supabase/migrations/20261102100000_studio_day10_documents.sql) |
+| `resources` | `id integer *`, `client_id integer`, `name character varying(250) *`, `description text`, `resource_type character varying(30) *`, `is_active boolean *`, `created_at timestamp with time zone *`, `updated_at timestamp with time zone *`, `created_by integer` | [20261028 cloud sync 20261028](../../supabase/migrations/20261028072933_cloud_sync_20261028.sql), [20261028 resource versioning](../../supabase/migrations/20261028170000_studio_resource_versioning.sql), [20261105 model 3d resources](../../supabase/migrations/20261105120000_studio_model_3d_resources.sql), [20261107 mvp1 advanced presentation](../../supabase/migrations/20261107100000_studio_mvp1_advanced_presentation.sql) |
+| `resource_versions` | `id serial *`, `resource_id integer *`, `version_number integer *`, `storage_key text`, `original_file_name text`, `mime_type varchar(150)`, `file_size bigint`, `checksum_sha256 varchar(64)`, `thumbnail_storage_key text`, `external_url text`, `width integer`, `height integer`, `duration_seconds numeric(12, 3)`, `entry_point text`, `metadata_json jsonb *`, `uploaded_by integer`, `created_at timestamptz *` | [20261028 resource versioning](../../supabase/migrations/20261028170000_studio_resource_versioning.sql) |
+| `resource_mappings` | `id integer *`, `resource_id integer *`, `screen_id integer *`, `element_id text *`, `usage_details_json jsonb *`, `created_by integer`, `created_at timestamp with time zone *`, `resource_version_id integer *` | [20261028 cloud sync 20261028](../../supabase/migrations/20261028072933_cloud_sync_20261028.sql), [20261028 day3 foundations](../../supabase/migrations/20261028150000_studio_day3_foundations.sql), [20261028 resource versioning](../../supabase/migrations/20261028170000_studio_resource_versioning.sql) |
+
+### Taxonomy, workflow, releases, and runtime
+
+| Table | Columns and types | Schema |
+| --- | --- | --- |
+| `studio_taxonomy_terms` | `id bigserial *`, `client_id integer`, `taxonomy_type varchar(30) *`, `code varchar(100) *`, `label varchar(160) *`, `is_active boolean *`, `created_by integer`, `created_at timestamptz *`, `updated_at timestamptz *` | [20261109 taxonomy metadata](../../supabase/migrations/20261109100000_studio_taxonomy_metadata.sql) |
+| `topic_taxonomy_terms` | `topic_id integer *`, `term_id bigint *`, `source varchar(30) *`, `created_at timestamptz *` | [20261109 taxonomy metadata](../../supabase/migrations/20261109100000_studio_taxonomy_metadata.sql) |
+| `screen_taxonomy_terms` | `screen_id integer *`, `term_id bigint *`, `source varchar(30) *`, `created_at timestamptz *` | [20261109 taxonomy metadata](../../supabase/migrations/20261109100000_studio_taxonomy_metadata.sql) |
+| `session_validations` | `id bigserial *`, `session_id integer *`, `session_revision_no integer *`, `session_plan_document_id bigint`, `screen_script_document_id bigint`, `screen_revisions_json jsonb *`, `is_valid boolean *`, `validation_errors_json jsonb *`, `validated_by integer`, `validated_at timestamptz *`, `screen_script_revisions_json jsonb *` | [20261029 day5 persistence](../../supabase/migrations/20261029100000_studio_day5_persistence.sql), [20261102 day10 documents](../../supabase/migrations/20261102100000_studio_day10_documents.sql) |
+| `session_authorizations` | `id bigserial *`, `session_id integer *`, `validation_id bigint *`, `decision varchar(20) *`, `comment text`, `authorized_by integer`, `authorized_at timestamptz *`, `invalidated_at timestamptz`, `invalidation_reason text` | [20261029 day5 persistence](../../supabase/migrations/20261029100000_studio_day5_persistence.sql) |
+| `session_releases` | `id bigserial *`, `client_id integer`, `session_id integer *`, `release_number integer *`, `session_revision_no integer *`, `validation_id bigint *`, `authorization_id bigint *`, `manifest_json jsonb *`, `published_by integer`, `published_at timestamptz *`, `created_at timestamptz *` | [20261029 day6 publication](../../supabase/migrations/20261029160000_studio_day6_publication.sql) |
+| `studio_branch_runs` | `id bigserial *`, `client_id integer *`, `teacher_id integer *`, `release_id bigint *`, `root_session_id integer *`, `root_screen_id integer *`, `current_session_id integer *`, `current_screen_id integer *`, `current_depth integer *`, `status text *`, `started_at timestamptz *`, `last_activity_at timestamptz *`, `completed_at timestamptz`, `abandoned_at timestamptz`, `created_at timestamptz *`, `updated_at timestamptz *` | [20261030 day7 branch runtime](../../supabase/migrations/20261030120000_studio_day7_branch_runtime.sql) |
+| `studio_branch_checkpoints` | `id bigserial *`, `run_id bigint *`, `parent_checkpoint_id bigint`, `branch_definition_id bigint`, `branch_key text *`, `depth integer *`, `origin_session_id integer *`, `origin_screen_id integer *`, `origin_release_id bigint *`, `origin_reveal_state_json jsonb *`, `origin_annotations_json jsonb *`, `origin_interaction_state_json jsonb *`, `origin_focus_json jsonb *`, `destination_session_id integer *`, `destination_screen_id integer *`, `branch_reveal_state_json jsonb *`, `branch_annotations_json jsonb *`, `branch_interaction_state_json jsonb *`, `branch_focus_json jsonb *`, `status text *`, `entered_at timestamptz *`, `returned_at timestamptz`, `created_at timestamptz *`, `updated_at timestamptz *` | [20261030 day7 branch runtime](../../supabase/migrations/20261030120000_studio_day7_branch_runtime.sql) |
+| `studio_scorm_attempts` | `id bigserial *`, `client_id integer`, `user_id integer *`, `resource_id integer *`, `resource_version_id integer *`, `release_id bigint`, `attempt_number integer *`, `edition varchar(10) *`, `status varchar(20) *`, `current_sco_identifier text *`, `started_at timestamptz *`, `last_activity_at timestamptz *`, `completed_at timestamptz`, `created_at timestamptz *`, `updated_at timestamptz *` | [20261030 day7 scorm runtime](../../supabase/migrations/20261030170000_studio_day7_scorm_runtime.sql) |
+| `studio_scorm_sco_states` | `id bigserial *`, `attempt_id bigint *`, `sco_identifier text *`, `launch_path text *`, `display_order integer *`, `completion_status varchar(20) *`, `success_status varchar(20) *`, `score_raw numeric`, `score_min numeric`, `score_max numeric`, `score_scaled numeric`, `location text`, `suspend_data text`, `total_time_seconds numeric *`, `session_time_seconds numeric *`, `data_model_json jsonb *`, `sequencing_json jsonb *`, `initialized_at timestamptz`, `committed_at timestamptz`, `terminated_at timestamptz`, `created_at timestamptz *`, `updated_at timestamptz *` | [20261030 day7 scorm runtime](../../supabase/migrations/20261030170000_studio_day7_scorm_runtime.sql) |
+
+## Structured JSON and bytes
+
+| Field or location | Contract |
+| --- | --- |
+| `layouts.layout_data_json` | Canvas/slot definition, labels, allowed element classes and normalized bounds. `studioLayouts.service.js:validateLayoutDefinition` checks geometry and compatibility. |
+| `screens.screen_settings_json` | Hidden and background values, transitions, author drawings, imported-source metadata and other Screen presentation state. `studioScreens.service.js` normalizes writes and `studioTransitionModel.ts` resolves runtime values. |
+| `screen_elements.content_json`, `position_json` | Content and style vary by type. Resource binding associates the version; animation, grouping, transforms, links and accessibility are serialized for both canvases. Inspect `types.ts`, `normalizeElements`, and the specific element component before adding fields. |
+| `session_documents.structured_content`, `screen_script_revisions.content_json` | Editable plan and script fields, including mapped Screen and structured blocks as applicable. Type definitions live in `studioDocumentsApi.ts`. |
+| `session_releases.manifest_json` | Frozen Screen sequence, projections, pinned versions, teaching materials and navigation metadata. `studioReleases.service.js` builds and projects it. Existing releases can predate newer optional fields; serializers must tolerate missing metadata. |
+| Private `sessions-scripts-plans` bucket | Original plan, script, and chapter document bytes. Upload records store checksums and revision metadata; template handlers generate download bytes on demand. |
+| Private `studio-resources` bucket | Originals plus prepared package assets and applicable previews/thumbnails. Signed links are short-lived. Runtime paths are token- and manifest-scoped and use persisted entry-point metadata. |
+
+Higher-level actions such as previewing a builder, checking a document import, playing animation builds, and drawing teacher notes use local UI state unless their workflow explicitly writes an entity described above. The older inline plan/script and flat resource file columns were retired in the Studio migrations.

@@ -10,6 +10,7 @@ import LoginPage from '@/pages/auth/LoginPage';
 import LandingPage from '@/pages/auth/LandingPage';
 import AiClassroomPage from '@/pages/auth/AiClassroomPage';
 import AiClassroomChapterPage from '@/pages/auth/AiClassroomChapterPage';
+import ContactPage from '@/pages/auth/ContactPage';
 
 // Common
 import Unauthorized from '@/pages/auth/Unauthorized';
@@ -137,6 +138,7 @@ export default function AppRoutes() {
       <Route path="/" element={<LandingPage />} />
       <Route path="/ai-classroom" element={<AiClassroomPage />} />
       <Route path="/ai-classroom/:exam/:subject/:chapterId" element={<AiClassroomChapterPage />} />
+      <Route path="/contact" element={<ContactPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/courses" element={<Courses />} />
       <Route path="/content/:contentId" element={<ContentViewer />} />
