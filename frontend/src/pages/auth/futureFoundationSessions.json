@@ -1,0 +1,250 @@
+{
+  "5": [
+    {
+      "id": "session-1",
+      "title": "Addition up to Six Digits",
+      "track": "Interactive",
+      "sequence": 1,
+      "file": "session-1.html"
+    },
+    {
+      "id": "session-2",
+      "title": "Subtraction up to Six Digits",
+      "track": "Interactive",
+      "sequence": 2,
+      "file": "session-2.html"
+    },
+    {
+      "id": "session-3",
+      "title": "Numerical Models 1–4",
+      "track": "Interactive",
+      "sequence": 3,
+      "file": "session-3.html"
+    },
+    {
+      "id": "session-4",
+      "title": "Numerical Models 5–8",
+      "track": "Interactive",
+      "sequence": 4,
+      "file": "session-4.html"
+    },
+    {
+      "id": "session-5",
+      "title": "Addition and Subtraction",
+      "track": "Interactive",
+      "sequence": 5,
+      "file": "session-5.html"
+    }
+  ],
+  "6": [
+    {
+      "id": "session-1",
+      "title": "Large Numbers",
+      "track": "Interactive",
+      "sequence": 1,
+      "file": "session-1.html"
+    },
+    {
+      "id": "session-2",
+      "title": "International System and Units",
+      "track": "Interactive",
+      "sequence": 2,
+      "file": "session-2.html"
+    },
+    {
+      "id": "session-3",
+      "title": "Estimation and Rounding",
+      "track": "Interactive",
+      "sequence": 3,
+      "file": "session-3.html"
+    },
+    {
+      "id": "session-4",
+      "title": "Problem Solving I",
+      "track": "Interactive",
+      "sequence": 4,
+      "file": "session-4.html"
+    },
+    {
+      "id": "session-5",
+      "title": "Problem Solving II",
+      "track": "Interactive",
+      "sequence": 5,
+      "file": "session-5.html"
+    },
+    {
+      "id": "session-6",
+      "title": "Worksheet Arena I",
+      "track": "Interactive",
+      "sequence": 6,
+      "file": "session-6.html"
+    },
+    {
+      "id": "session-7",
+      "title": "Worksheet Arena II",
+      "track": "Interactive",
+      "sequence": 7,
+      "file": "session-7.html"
+    }
+  ],
+  "7": [
+    {
+      "id": "session-1",
+      "title": "Meet the Negatives",
+      "track": "Interactive",
+      "sequence": 1,
+      "file": "session-1.html"
+    },
+    {
+      "id": "session-2",
+      "title": "Adding and Subtracting",
+      "track": "Interactive",
+      "sequence": 2,
+      "file": "session-2.html"
+    },
+    {
+      "id": "session-3",
+      "title": "Multiplying and Dividing",
+      "track": "Interactive",
+      "sequence": 3,
+      "file": "session-3.html"
+    },
+    {
+      "id": "session-4",
+      "title": "Problem Solving I",
+      "track": "Interactive",
+      "sequence": 4,
+      "file": "session-4.html"
+    },
+    {
+      "id": "session-5",
+      "title": "Problem Solving II",
+      "track": "Interactive",
+      "sequence": 5,
+      "file": "session-5.html"
+    },
+    {
+      "id": "session-6",
+      "title": "Worksheet Arena I",
+      "track": "Interactive",
+      "sequence": 6,
+      "file": "session-6.html"
+    },
+    {
+      "id": "session-7",
+      "title": "Worksheet Arena II",
+      "track": "Interactive",
+      "sequence": 7,
+      "file": "session-7.html"
+    }
+  ],
+  "8": [
+    {
+      "id": "session-1",
+      "title": "Building Powers",
+      "track": "Interactive",
+      "sequence": 1,
+      "file": "session-1.html"
+    },
+    {
+      "id": "session-2",
+      "title": "Laws of Exponents",
+      "track": "Interactive",
+      "sequence": 2,
+      "file": "session-2.html"
+    },
+    {
+      "id": "session-3",
+      "title": "Standard Form",
+      "track": "Interactive",
+      "sequence": 3,
+      "file": "session-3.html"
+    },
+    {
+      "id": "session-4",
+      "title": "Problem Solving I",
+      "track": "Interactive",
+      "sequence": 4,
+      "file": "session-4.html"
+    },
+    {
+      "id": "session-5",
+      "title": "Problem Solving II",
+      "track": "Interactive",
+      "sequence": 5,
+      "file": "session-5.html"
+    },
+    {
+      "id": "session-6",
+      "title": "Worksheet Arena I",
+      "track": "Interactive",
+      "sequence": 6,
+      "file": "session-6.html"
+    },
+    {
+      "id": "session-7",
+      "title": "Worksheet Arena II",
+      "track": "Interactive",
+      "sequence": 7,
+      "file": "session-7.html"
+    }
+  ],
+  "9": [
+    {
+      "id": "session-1",
+      "title": "The Number Family",
+      "track": "Interactive",
+      "sequence": 1,
+      "file": "session-1.html"
+    },
+    {
+      "id": "session-2",
+      "title": "Decimal Expansions",
+      "track": "Interactive",
+      "sequence": 2,
+      "file": "session-2.html"
+    },
+    {
+      "id": "session-3",
+      "title": "Irrationals and the Real Line",
+      "track": "Interactive",
+      "sequence": 3,
+      "file": "session-3.html"
+    },
+    {
+      "id": "session-4",
+      "title": "Exponents, Surds and Rationalising",
+      "track": "Interactive",
+      "sequence": 4,
+      "file": "session-4.html"
+    },
+    {
+      "id": "session-5",
+      "title": "Problem Solving I",
+      "track": "Interactive",
+      "sequence": 5,
+      "file": "session-5.html"
+    },
+    {
+      "id": "session-6",
+      "title": "Problem Solving II",
+      "track": "Interactive",
+      "sequence": 6,
+      "file": "session-6.html"
+    },
+    {
+      "id": "session-7",
+      "title": "Worksheet Arena I",
+      "track": "Interactive",
+      "sequence": 7,
+      "file": "session-7.html"
+    },
+    {
+      "id": "session-8",
+      "title": "Worksheet Arena II",
+      "track": "Interactive",
+      "sequence": 8,
+      "file": "session-8.html"
+    }
+  ]
+}

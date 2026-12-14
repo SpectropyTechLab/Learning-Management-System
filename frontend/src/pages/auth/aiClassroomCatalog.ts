@@ -17,6 +17,32 @@ export type AiClassroomSession = {
 };
 
 import sessionCatalog from './aiClassroomSessions.json';
+import futureFoundationSessions from './futureFoundationSessions.json';
+
+export const futureFoundationGrades = [5, 6, 7, 8, 9, 10] as const;
+export type FutureFoundationGrade = typeof futureFoundationGrades[number];
+export const isFutureFoundationGrade = (value: string | undefined): value is `${FutureFoundationGrade}` =>
+  futureFoundationGrades.some((grade) => String(grade) === value);
+
+export const futureFoundationSubjects: AiClassroomSubject[] = ['physics', 'chemistry', 'maths', 'biology'];
+
+const futureFoundationMathsChapters: Partial<Record<FutureFoundationGrade, { id: string; title: string }>> = {
+  5: { id: 'addition-subtraction', title: 'Addition and Subtraction' },
+  6: { id: 'knowing-our-numbers', title: 'Knowing Our Numbers' },
+  7: { id: 'integers', title: 'Integers' },
+  8: { id: 'exponents-and-powers', title: 'Exponents and Powers' },
+  9: { id: 'real-numbers', title: 'Real Numbers' },
+};
+
+export const futureFoundationCatalog: Record<FutureFoundationGrade, Record<AiClassroomSubject, AiClassroomChapter[]>> =
+  Object.fromEntries(futureFoundationGrades.map((grade) => {
+    const chapter = futureFoundationMathsChapters[grade];
+    const sessions = futureFoundationSessions[String(grade) as keyof typeof futureFoundationSessions] ?? [];
+    return [grade, {
+      physics: [], chemistry: [], biology: [],
+      maths: chapter ? [{ ...chapter, sessions }] : [],
+    }];
+  })) as Record<FutureFoundationGrade, Record<AiClassroomSubject, AiClassroomChapter[]>>;
 
 export const aiClassroomSubjectsByExam: Record<AiClassroomExam, AiClassroomSubject[]> = {
   jee: ['physics', 'chemistry', 'maths'],

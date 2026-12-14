@@ -14,3 +14,11 @@ To replace or extend the Current Electricity session demos after public approval
 4. Check the lesson controls in the isolated iframe, then build the frontend. The Vercel CSP sandbox also applies when a visitor opens a demo HTML URL directly, separating its scripts from application credentials.
 
 The old `ai-classroom-browser/` service remains available for a future remote browser deployment. The public showcase runs the approved session demos in each visitor's browser and does not call that service.
+
+## Future Foundation
+
+Future Foundation appears before JEE and NEET. Its navigation is grade (5–10) → subject (Physics, Chemistry, Maths or Biology) → chapter → session. The supplied Maths HTML packages currently populate Addition and Subtraction (Grade 5, 5 sessions), Knowing Our Numbers (Grade 6, 7), Integers (Grade 7, 7), Exponents and Powers (Grade 8, 7), and Real Numbers (Grade 9, 8). Grade 10 and the other subjects remain empty until their chapter/session files are provided.
+
+The session HTML under `frontend/public/ai-classroom/demos/future-foundation/` is public showcase content and can be inspected by visitors. Do not place private source material there. The generated index is `frontend/src/pages/auth/futureFoundationSessions.json`.
+
+To replace these sessions after reviewing their public content, run `node frontend/scripts/import-future-foundation-demos.mjs <grade-5-zip> <grade-6-zip> <grade-7-zip> <grade-8-zip> <grade-9-zip>` from the repository root. The importer requires flat, grade-matched HTML filenames and rejects other entries. The session viewer reuses the same isolated iframe and Vercel CSP sandbox as the JEE/NEET demos.

@@ -1,18 +1,21 @@
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, FileCode2 } from 'lucide-react';
 import logo from '/spectropy_logo.png';
-import { aiClassroomCatalog, aiClassroomSubjects, type AiClassroomExam, type AiClassroomSubject } from './aiClassroomCatalog';
+import { aiClassroomCatalog, aiClassroomSubjects, futureFoundationCatalog, isFutureFoundationGrade, type AiClassroomExam, type AiClassroomSubject } from './aiClassroomCatalog';
 
 const isExam = (value: string | undefined): value is AiClassroomExam => value === 'jee' || value === 'neet';
 const isSubject = (value: string | undefined): value is AiClassroomSubject =>
   value === 'physics' || value === 'chemistry' || value === 'maths' || value === 'biology';
 
 export default function AiClassroomChapterPage() {
-  const { exam, subject, chapterId } = useParams();
-  const chapter = isExam(exam) && isSubject(subject)
-    ? aiClassroomCatalog[exam][subject]?.find((entry) => entry.id === chapterId)
+  const { exam, grade, subject, chapterId } = useParams();
+  const isFoundation = isFutureFoundationGrade(grade);
+  const chapter = isSubject(subject)
+    ? (isFoundation ? futureFoundationCatalog[Number(grade) as keyof typeof futureFoundationCatalog][subject]
+      : isExam(exam) ? aiClassroomCatalog[exam][subject] : undefined)?.find((entry) => entry.id === chapterId)
     : undefined;
   const subjectLabel = aiClassroomSubjects.find((entry) => entry.id === subject)?.label;
+  const pathPrefix = isFoundation ? `/ai-classroom/future-foundation/${grade}` : `/ai-classroom/${exam}`;
   const sessions = chapter?.sessions ?? [];
   const tracks = [...new Set(sessions.map((session) => session.track))];
 
@@ -23,14 +26,14 @@ export default function AiClassroomChapterPage() {
     </div></header>
     <div className="mx-auto max-w-7xl px-5 py-10 sm:py-14">
       {!chapter ? <div className="rounded-2xl border border-blue-100 bg-white p-8"><h1 className="text-2xl font-bold">Chapter unavailable</h1><p className="mt-2 text-slate-600">Choose a chapter from the AI Classroom list.</p></div> : <>
-        <p className="text-xs font-extrabold uppercase tracking-[.18em] text-blue-700">{exam?.toUpperCase()} / {subjectLabel}</p>
+        <p className="text-xs font-extrabold uppercase tracking-[.18em] text-blue-700">{isFoundation ? `Future Foundation / Grade ${grade}` : exam?.toUpperCase()} / {subjectLabel}</p>
         <h1 className="mt-2 text-4xl font-extrabold tracking-tight">{chapter.title}</h1>
         <p className="mt-3 max-w-2xl text-slate-600">Choose a session to explore its interactive teaching screens. These are public showcase sessions.</p>
         {sessions.length ? <div className="mt-9 space-y-9">
           {tracks.map((track) => <section key={track} aria-label={`${track} sessions`}>
             <div className="mb-4 flex items-center gap-2"><BookOpen size={19} className="text-blue-700" /><h2 className="text-xl font-extrabold">{track} sessions</h2><span className="ml-auto text-sm text-slate-500">{sessions.filter((session) => session.track === track).length} sessions</span></div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {sessions.filter((session) => session.track === track).map((session) => <Link key={session.id} to={`/ai-classroom/${exam}/${subject}/${chapterId}/${session.id}`} className="group flex min-h-24 items-center gap-4 rounded-2xl border border-blue-100 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-400 hover:shadow-md">
+              {sessions.filter((session) => session.track === track).map((session) => <Link key={session.id} to={`${pathPrefix}/${subject}/${chapterId}/${session.id}`} className="group flex min-h-24 items-center gap-4 rounded-2xl border border-blue-100 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-400 hover:shadow-md">
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-sm font-extrabold text-blue-700">{exam === 'jee' ? `J${session.sequence}` : `S${session.sequence}`}</span>
                 <span className="min-w-0 flex-1 font-semibold leading-snug">{session.title}</span><ArrowRight size={17} className="shrink-0 text-blue-600 transition group-hover:translate-x-1" />
               </Link>)}
