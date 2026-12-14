@@ -55,6 +55,7 @@ export default defineConfig({
           // SCORM/flipbook content. Letting the SPA navigation fallback handle
           // these URLs opens the LMS shell instead of the requested resource.
           /^\/landing-proof\//,
+          /^\/ai-classroom\/demos\//,
           /^\/IIT_Foundation_Analysis_MH2662\.pdf$/,
         ],
         runtimeCaching: [

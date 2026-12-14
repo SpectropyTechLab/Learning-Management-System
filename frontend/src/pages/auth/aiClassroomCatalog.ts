@@ -5,7 +5,18 @@ export type AiClassroomChapter = {
   id: string;
   title: string;
   demo?: boolean;
+  sessions?: AiClassroomSession[];
 };
+
+export type AiClassroomSession = {
+  id: string;
+  title: string;
+  track: string;
+  sequence: number;
+  file: string;
+};
+
+import sessionCatalog from './aiClassroomSessions.json';
 
 export const aiClassroomSubjectsByExam: Record<AiClassroomExam, AiClassroomSubject[]> = {
   jee: ['physics', 'chemistry', 'maths'],
@@ -18,15 +29,16 @@ const demoChapter = (subject: AiClassroomSubject): AiClassroomChapter[] => [
   { id: 'sample', title: `${subject[0].toUpperCase()}${subject.slice(1)} sample chapter`, demo: true },
 ];
 
-// Original HTML files must remain in private storage, outside frontend/public.
+// The approved per-session demo HTML is public. Complete original chapter files
+// remain outside frontend/public and must never be imported here.
 export const aiClassroomCatalog: Record<AiClassroomExam, Partial<Record<AiClassroomSubject, AiClassroomChapter[]>>> = {
   jee: {
-    physics: [{ id: 'current-electricity', title: 'Current Electricity' }],
+    physics: [{ id: 'current-electricity', title: 'Current Electricity', sessions: sessionCatalog.jee }],
     chemistry: demoChapter('chemistry'),
     maths: demoChapter('maths'),
   },
   neet: {
-    physics: [{ id: 'current-electricity', title: 'Current Electricity' }],
+    physics: [{ id: 'current-electricity', title: 'Current Electricity', sessions: sessionCatalog.neet }],
     chemistry: demoChapter('chemistry'),
     biology: demoChapter('biology'),
   },
