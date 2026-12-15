@@ -18,6 +18,7 @@ export type AiClassroomSession = {
 
 import sessionCatalog from './aiClassroomSessions.json';
 import futureFoundationSessions from './futureFoundationSessions.json';
+import mathematicalToolsSessions from './mathematicalToolsSessions.json';
 
 export const futureFoundationGrades = [5, 6, 7, 8, 9, 10] as const;
 export type FutureFoundationGrade = typeof futureFoundationGrades[number];
@@ -34,15 +35,25 @@ const futureFoundationMathsChapters: Partial<Record<FutureFoundationGrade, { id:
   9: { id: 'real-numbers', title: 'Real Numbers' },
 };
 
-export const futureFoundationCatalog: Record<FutureFoundationGrade, Record<AiClassroomSubject, AiClassroomChapter[]>> =
-  Object.fromEntries(futureFoundationGrades.map((grade) => {
-    const chapter = futureFoundationMathsChapters[grade];
-    const sessions = futureFoundationSessions[String(grade) as keyof typeof futureFoundationSessions] ?? [];
-    return [grade, {
-      physics: [], chemistry: [], biology: [],
-      maths: chapter ? [{ ...chapter, sessions }] : [],
-    }];
-  })) as Record<FutureFoundationGrade, Record<AiClassroomSubject, AiClassroomChapter[]>>;
+const makeFutureFoundationGrade = (grade: FutureFoundationGrade): Record<AiClassroomSubject, AiClassroomChapter[]> => {
+  const chapter = futureFoundationMathsChapters[grade];
+  const sessions = futureFoundationSessions[String(grade) as keyof typeof futureFoundationSessions] ?? [];
+  return {
+    physics: [],
+    chemistry: [],
+    maths: chapter ? [{ ...chapter, sessions }] : [],
+    biology: [],
+  };
+};
+
+export const futureFoundationCatalog: Record<FutureFoundationGrade, Record<AiClassroomSubject, AiClassroomChapter[]>> = {
+  5: makeFutureFoundationGrade(5),
+  6: makeFutureFoundationGrade(6),
+  7: makeFutureFoundationGrade(7),
+  8: makeFutureFoundationGrade(8),
+  9: makeFutureFoundationGrade(9),
+  10: makeFutureFoundationGrade(10),
+};
 
 export const aiClassroomSubjectsByExam: Record<AiClassroomExam, AiClassroomSubject[]> = {
   jee: ['physics', 'chemistry', 'maths'],
@@ -59,12 +70,18 @@ const demoChapter = (subject: AiClassroomSubject): AiClassroomChapter[] => [
 // remain outside frontend/public and must never be imported here.
 export const aiClassroomCatalog: Record<AiClassroomExam, Partial<Record<AiClassroomSubject, AiClassroomChapter[]>>> = {
   jee: {
-    physics: [{ id: 'current-electricity', title: 'Current Electricity', sessions: sessionCatalog.jee }],
+    physics: [
+      { id: 'current-electricity', title: 'Current Electricity', sessions: sessionCatalog.jee },
+      { id: 'mathematical-tools', title: 'Mathematical Tools', sessions: mathematicalToolsSessions },
+    ],
     chemistry: demoChapter('chemistry'),
     maths: demoChapter('maths'),
   },
   neet: {
-    physics: [{ id: 'current-electricity', title: 'Current Electricity', sessions: sessionCatalog.neet }],
+    physics: [
+      { id: 'current-electricity', title: 'Current Electricity', sessions: sessionCatalog.neet },
+      { id: 'mathematical-tools', title: 'Mathematical Tools', sessions: mathematicalToolsSessions },
+    ],
     chemistry: demoChapter('chemistry'),
     biology: demoChapter('biology'),
   },
