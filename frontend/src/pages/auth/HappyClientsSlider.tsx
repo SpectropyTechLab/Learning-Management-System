@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import Papa from 'papaparse';
 import { localSchoolLogos } from './schoolLogoManifest';
+import { legacySchoolNames } from './legacySchoolNames';
 
 const GOOGLE_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQSWCjbQBxauMm3Tg_CLIXBOdAUPktEzsB_ibDrhPN6vlXEor4e0TR5bAfWlPantY-L_BpZlea8e2Ki/pub?output=csv';
 
@@ -8,6 +9,7 @@ interface ClientData {
   id: string;
   name: string;
   city: string;
+  campus?: string;
   logoUrl: string;
   website?: string;
 }
@@ -21,10 +23,13 @@ const normalizeSchoolName = (value: string) => value
   .replace(/\s+/g, ' ')
   .trim();
 
+const correctedNames = new Map(legacySchoolNames.map(([oldName, correctedName]) => [normalizeSchoolName(oldName), correctedName]));
+
 const localClients: ClientData[] = localSchoolLogos.map((school, index) => ({
   id: `local-client-${index}`,
   name: school.name,
   city: '',
+  campus: school.campus,
   logoUrl: school.logoUrl,
 }));
 
@@ -64,29 +69,32 @@ const HappyClientsSlider: React.FC = () => {
             results.data.forEach((row, index) => {
               const driveLinkRaw = (row[logoKey] ?? row['Upload School Logo'] ?? '').toString();
               const idMatch = driveLinkRaw.match(/id=([a-zA-Z0-9_-]+)/) || driveLinkRaw.match(/\/d\/([a-zA-Z0-9_-]+)\//);
-              const name = (row[nameKey] ?? row['School / Institution Name'] ?? '').toString().replace(/\s+/g, ' ').trim();
-              const normalizedName = name.toLocaleLowerCase();
+              const rawName = (row[nameKey] ?? row['School / Institution Name'] ?? '').toString().replace(/\s+/g, ' ').trim();
+              const name = correctedNames.get(normalizeSchoolName(rawName)) ?? rawName;
+              const city = cityKey ? (row[cityKey] ?? '').toString().trim() : '';
+              const campusKey = `${normalizeSchoolName(name)}:${normalizeSchoolName(city) || idMatch?.[1] || index}`;
 
-              if (name && idMatch?.[1] && !seenSchools.has(normalizedName)) {
-                seenSchools.add(normalizedName);
+              if (name && idMatch?.[1] && !seenSchools.has(campusKey)) {
+                seenSchools.add(campusKey);
                 parsedClients.push({
                   id: `client-${index}`,
                   name,
-                  city: cityKey ? (row[cityKey] ?? '').toString().trim() : '',
+                  city,
                   logoUrl: `https://drive.google.com/thumbnail?id=${idMatch[1]}&sz=w400`,
                   website: websiteKey ? (row[websiteKey] ?? '').toString().trim() : '',
                 });
               }
             });
 
-            const merged = new Map<string, ClientData>();
-            localClients.forEach((client) => merged.set(normalizeSchoolName(client.name), client));
+            // Keep every local logo, including separate campuses with the same name.
+            const merged = [...localClients];
+            const knownNames = new Set(localClients.map((client) => normalizeSchoolName(client.name)));
             parsedClients.forEach((client) => {
               const key = normalizeSchoolName(client.name);
-              const local = merged.get(key);
-              merged.set(key, local ? { ...client, ...local, city: client.city || local.city } : client);
+              // The reviewed local logo/name pair takes precedence over a CSV row.
+              if (!knownNames.has(key)) merged.push(client);
             });
-            setClients(Array.from(merged.values()));
+            setClients(merged);
           },
         });
       } catch (error) {
@@ -149,7 +157,7 @@ const SchoolReviewCard = ({ client, review, duplicate = false }: {
       />
     </div>
     <h3 className="relative mt-3 text-lg font-extrabold text-[#0b2b5d]">{client.name}</h3>
-    {client.city ? <p className="mt-1 text-sm font-semibold uppercase tracking-wide text-slate-500">{client.city}</p> : null}
+    {client.campus ? <p className="relative mt-1 text-xs font-semibold text-slate-500">{client.campus} campus</p> : null}
     <div className="my-3 h-px w-14 bg-blue-200" />
     <p className="relative text-base font-medium leading-6 text-slate-700">&ldquo;{review.review}&rdquo;</p>
     <span className="mt-auto pt-3 text-xs font-extrabold uppercase tracking-[0.14em] text-blue-700">{review.area}</span>

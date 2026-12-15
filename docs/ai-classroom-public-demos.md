@@ -15,6 +15,10 @@ To replace or extend the Current Electricity session demos after public approval
 
 The old `ai-classroom-browser/` service remains available for a future remote browser deployment. The public showcase runs the approved session demos in each visitor's browser and does not call that service.
 
+## Mathematical Tools in JEE and NEET
+
+Both Physics pathways list the Mathematical Tools chapter. They share the session index `frontend/src/pages/auth/mathematicalToolsSessions.json`, while each course serves its own public HTML copy from `frontend/public/ai-classroom/demos/{jee,neet}/physics/mathematical-tools/`. Session 1 is `session-1.html` (Proportions and Variations). Its KaTeX fonts are served from the shared `frontend/public/ai-classroom/demos/fonts/` folder. To add another session to both courses, put its approved HTML in both course folders and add one entry to the shared JSON index. Keep the chapter ID and folder name as `mathematical-tools`; changing only the visible chapter title does not change the URL.
+
 ## Future Foundation
 
 Future Foundation appears before JEE and NEET. Its navigation is grade (5–10) → subject (Physics, Chemistry, Maths or Biology) → chapter → session. The supplied Maths HTML packages currently populate Addition and Subtraction (Grade 5, 5 sessions), Knowing Our Numbers (Grade 6, 7), Integers (Grade 7, 7), Exponents and Powers (Grade 8, 7), and Real Numbers (Grade 9, 8). Grade 10 and the other subjects remain empty until their chapter/session files are provided.
