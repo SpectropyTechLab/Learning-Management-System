@@ -37,6 +37,7 @@ export default function SimulationBulkImportDialog({ sessionId, onClose, onImpor
   const [error, setError] = useState('');
   const [result, setResult] = useState<SimulationBulkResult | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const approveAllRef = useRef<HTMLInputElement | null>(null);
   useEffect(() => () => abortRef.current?.abort(), []);
 
   const analyze = async (nextFile: File) => {
@@ -72,10 +73,32 @@ export default function SimulationBulkImportDialog({ sessionId, onClose, onImpor
   };
 
   const updateRow = (id: string, update: Partial<RowState>) => {
-    setRows((current) => ({
+    setRows((current) => current[id] ? ({
       ...current,
-      [id]: { ...current[id], ...update, unresolved: false },
-    }));
+      [id]: {
+        ...current[id],
+        ...update,
+        approve_unverified: update.action === 'skip' ? false : update.approve_unverified ?? current[id].approve_unverified,
+        unresolved: false,
+      },
+    }) : current);
+  };
+
+  const approvableIds = useMemo(() => preflight?.simulations
+    .filter((simulation) => simulation.needs_approval && simulation.status !== 'error' && rows[simulation.id]?.action !== 'skip')
+    .map((simulation) => simulation.id) || [], [preflight, rows]);
+  const approvedCount = approvableIds.filter((id) => rows[id]?.approve_unverified).length;
+  useEffect(() => {
+    if (approveAllRef.current) approveAllRef.current.indeterminate = approvedCount > 0 && approvedCount < approvableIds.length;
+  }, [approvedCount, approvableIds.length]);
+  const setApproveAll = (approved: boolean) => {
+    setRows((current) => {
+      const next = { ...current };
+      for (const id of approvableIds) {
+        if (next[id]) next[id] = { ...next[id], approve_unverified: approved };
+      }
+      return next;
+    });
   };
 
   const chosen = useMemo(() => preflight?.simulations.filter((simulation) => rows[simulation.id]?.action !== 'skip') || [], [preflight, rows]);
@@ -140,6 +163,10 @@ export default function SimulationBulkImportDialog({ sessionId, onClose, onImpor
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">{[
             ['Existing Screens', preflight.counts.screens], ['Detected', preflight.counts.detected], ['Verified', preflight.counts.ready], ['Needs approval', preflight.counts.approval_required], ['Invalid', preflight.counts.invalid], ['New Screens', preflight.counts.additional_screens],
           ].map(([label, value]) => <div key={String(label)} className="rounded-xl border p-3 text-center"><div className="text-xl font-black text-slate-900">{value}</div><div className="text-[11px] text-slate-500">{label}</div></div>)}</div>
+          <label className={`flex w-fit items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold ${approvableIds.length ? 'cursor-pointer border-amber-200 bg-amber-50 text-amber-950' : 'cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400'}`}>
+            <input ref={approveAllRef} type="checkbox" checked={approvableIds.length > 0 && approvedCount === approvableIds.length} disabled={!approvableIds.length} onChange={(event) => setApproveAll(event.target.checked)} className="h-4 w-4 accent-amber-700" />
+            Approve all simulations needing review ({approvableIds.length})
+          </label>
           <div className="overflow-x-auto rounded-xl border border-slate-200">
             <table className="min-w-[980px] w-full border-collapse text-left text-xs">
               <thead className="bg-slate-50 text-slate-600"><tr><th className="px-3 py-2">Simulation</th><th className="px-3 py-2">Verification</th><th className="px-3 py-2">Target Screen</th><th className="px-3 py-2">Decision</th><th className="px-3 py-2">Approval</th></tr></thead>

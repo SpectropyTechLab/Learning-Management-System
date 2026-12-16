@@ -85,7 +85,15 @@ export const getApiErrorDetails = (
     ? payload.error as Record<string, unknown>
     : null;
   const legacyMessage = typeof payload.error === 'string' ? payload.error : undefined;
-  const message = nested?.message ?? legacyMessage ?? payload.message ?? axiosError?.message;
+  if (axiosError && !axiosError.response) {
+    return {
+      code: axiosError.code,
+      message: axiosError.code === 'ECONNABORTED'
+        ? 'The server took too long to respond. Please try again.'
+        : 'The server could not be reached. Check your connection and try again.',
+    };
+  }
+  const message = nested?.message ?? legacyMessage ?? payload.message ?? (error instanceof Error ? error.message : undefined);
   const code = nested?.code ?? payload.code;
 
   return {
