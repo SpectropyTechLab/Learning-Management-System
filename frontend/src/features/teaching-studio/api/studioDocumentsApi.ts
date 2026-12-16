@@ -112,6 +112,13 @@ const fileForm = (file: File) => {
   return form;
 };
 
+const docxForm = (file: File) => {
+  if (!/\.docx$/i.test(file.name)) throw new Error('Choose a DOCX (.docx) file.');
+  if (!file.size) throw new Error('The DOCX file is empty. Choose a non-empty document.');
+  if (file.size > 25 * 1024 * 1024) throw new Error('The DOCX exceeds the 25 MB upload limit.');
+  return fileForm(file);
+};
+
 const download = async (url: string, fallback: string) => {
   const response = await api.get(url, { responseType: 'blob' });
   const disposition = String(response.headers['content-disposition'] || '');
@@ -133,7 +140,7 @@ export const studioDocumentsApi = {
     ),
   previewSessionPlan: async (sessionId: number, file: File) =>
     unwrap<SessionPlanPreview>(
-      await api.post(`/studio/sessions/${sessionId}/session-plan/import-preview`, fileForm(file)),
+      await api.post(`/studio/sessions/${sessionId}/session-plan/import-preview`, docxForm(file)),
     ),
   importSessionPlan: async (
     sessionId: number,
@@ -141,7 +148,7 @@ export const studioDocumentsApi = {
     rows: SessionPlanRow[],
     createMissingTaxonomy = false,
   ) => {
-    const form = fileForm(file);
+    const form = docxForm(file);
     form.append('content', JSON.stringify({ rows }));
     form.append('create_missing_taxonomy', String(createMissingTaxonomy));
     return unwrap<StudioDocumentRecord>(
@@ -165,7 +172,7 @@ export const studioDocumentsApi = {
     download(`/studio/sessions/${sessionId}/session-plan/template`, 'session-plan-template.docx'),
   previewScreenScripts: async (sessionId: number, file: File) =>
     unwrap<ScreenScriptPreview>(
-      await api.post(`/studio/sessions/${sessionId}/screen-scripts/import-preview`, fileForm(file)),
+      await api.post(`/studio/sessions/${sessionId}/screen-scripts/import-preview`, docxForm(file)),
     ),
   importScreenScripts: async (
     sessionId: number,
@@ -185,7 +192,7 @@ export const studioDocumentsApi = {
           ['sections', script.sections || []],
         ]),
       }));
-    const form = fileForm(file);
+    const form = docxForm(file);
     form.append('mappings', JSON.stringify(mappings));
     return unwrap<StudioDocumentRecord>(
       await api.post(`/studio/sessions/${sessionId}/screen-scripts/import`, form),

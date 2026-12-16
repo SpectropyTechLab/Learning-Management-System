@@ -7,6 +7,7 @@ import logo from "/spectropy_logo.png";
 import EventsPage from './Eventspage';
 import FutureFoundationSlider from './FutureFoundationSlider';
 import HappyClientsSlider from './HappyClientsSlider';
+import AiClassroomIntro from './AiClassroomIntro';
 import Programfuturefoundation from './FFProgram';
 import Programcatalyst from './CATProgram';
 import Programmaestro from './MAEProgram';
@@ -720,10 +721,11 @@ const LandingPage: React.FC = () => {
                 )}
             </header>
 
+            <AiClassroomIntro />
+
             {/* --- SCROLL 1: HERO + PURPOSE --- */}
-            <section id="home" className="relative flex min-h-[100svh] flex-col overflow-hidden bg-white pb-6 pt-24 text-slate-950 sm:pt-28 lg:pb-5">
-                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_14%_20%,rgba(37,99,235,0.10),transparent_34%),radial-gradient(circle_at_84%_38%,rgba(34,211,238,0.10),transparent_30%),linear-gradient(120deg,#ffffff_0%,#f8fbff_48%,#ffffff_100%)]"></div>
-                <div className="pointer-events-none absolute inset-0 opacity-[0.28] [background-image:linear-gradient(rgba(37,99,235,.10)_1px,transparent_1px),linear-gradient(90deg,rgba(37,99,235,.10)_1px,transparent_1px)] [background-size:72px_72px] [mask-image:linear-gradient(to_bottom,black,transparent_88%)]"></div>
+            <section id="school-ecosystem" className="relative flex min-h-[100svh] flex-col overflow-hidden bg-white pb-6 pt-24 text-slate-950 sm:pt-28 lg:min-h-[calc(100svh-20rem)] lg:pb-5 lg:pt-8">
+                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_83%_55%,rgba(34,211,238,.10),transparent_32%),radial-gradient(circle_at_15%_15%,rgba(37,99,235,.06),transparent_30%)]"></div>
 
                 {/* --- PART 1: HERO TEXT & BRIDGE VISUAL --- */}
                 <div className="container relative z-10 mx-auto mb-5 grid flex-1 items-center gap-8 px-4 sm:px-6 lg:min-h-0 lg:grid-cols-2 lg:gap-10">
