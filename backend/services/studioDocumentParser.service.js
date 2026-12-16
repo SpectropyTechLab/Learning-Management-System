@@ -94,6 +94,12 @@ const rawText = async (file) => {
 };
 
 const nonBlankLines = (text) => text.split('\n').map((line) => line.trim()).filter(Boolean);
+const hasSessionPlanHeadings = (lines) => lines.some((_, index) =>
+  SESSION_PLAN_HEADINGS.every((heading, offset) => lines[index + offset] === heading));
+const looksLikeScreenScripts = (text) =>
+  /3\.\s*Screen-by-screen teacher scripts/i.test(text)
+  || (/S\d{1,2}-\d{1,2}\s*\|/.test(text)
+    && (/Word-for-word teacher narration/i.test(text) || /Layout Skeleton \(in detail\)/i.test(text)));
 
 export const parseSessionPlanDocx = async (file) => {
   const extracted = await rawText(file);
@@ -101,6 +107,9 @@ export const parseSessionPlanDocx = async (file) => {
   const start = lines.findIndex((line, index) =>
     SESSION_PLAN_HEADINGS.every((heading, offset) => lines[index + offset] === heading));
   if (start < 0) {
+    if (looksLikeScreenScripts(extracted.text)) {
+      throw new AppError('This file appears to be a Screen Script. Upload it in Screen Scripts, not Session Plan.', 422);
+    }
     throw new AppError('The Session Plan table headings were not found in the uploaded DOCX', 422);
   }
 
@@ -343,6 +352,9 @@ export const parseScreenScriptDocx = async (file) => {
     });
   }
   if (scripts.length === 0) {
+    if (hasSessionPlanHeadings(nonBlankLines(extracted.text))) {
+      throw new AppError('This file appears to be a Session Plan. Upload it in Session Plan, not Screen Scripts.', 422);
+    }
     throw new AppError('No per-Screen scripts could be extracted from the uploaded DOCX', 422);
   }
   const duplicateKeys = scripts.map((script) => script.screen_key)

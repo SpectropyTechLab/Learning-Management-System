@@ -19,6 +19,10 @@ The old `ai-classroom-browser/` service remains available for a future remote br
 
 Both Physics pathways list the Mathematical Tools chapter. They share the session index `frontend/src/pages/auth/mathematicalToolsSessions.json`, while each course serves its own public HTML copy from `frontend/public/ai-classroom/demos/{jee,neet}/physics/mathematical-tools/`. Session 1 is `session-1.html` (Proportions and Variations). Its KaTeX fonts are served from the shared `frontend/public/ai-classroom/demos/fonts/` folder. To add another session to both courses, put its approved HTML in both course folders and add one entry to the shared JSON index. Keep the chapter ID and folder name as `mathematical-tools`; changing only the visible chapter title does not change the URL.
 
+## Laws of Motion in JEE and NEET
+
+Both Physics pathways also list Laws of Motion. Session 1 is the supplied `NL-1_FBD_Newtons_Laws.html`, published as `session-1.html` in each course's `frontend/public/ai-classroom/demos/{jee,neet}/physics/laws-of-motion/` folder. The shared session index is `frontend/src/pages/auth/lawsOfMotionSessions.json`. Add future approved sessions to both folders and the index using the same file name in each course.
+
 ## Future Foundation
 
 Future Foundation appears before JEE and NEET. Its navigation is grade (5–10) → subject (Physics, Chemistry, Maths or Biology) → chapter → session. The supplied Maths HTML packages currently populate Addition and Subtraction (Grade 5, 5 sessions), Knowing Our Numbers (Grade 6, 7), Integers (Grade 7, 7), Exponents and Powers (Grade 8, 7), and Real Numbers (Grade 9, 8). Grade 10 and the other subjects remain empty until their chapter/session files are provided.

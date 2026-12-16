@@ -19,6 +19,7 @@ export type AiClassroomSession = {
 import sessionCatalog from './aiClassroomSessions.json';
 import futureFoundationSessions from './futureFoundationSessions.json';
 import mathematicalToolsSessions from './mathematicalToolsSessions.json';
+import lawsOfMotionSessions from './lawsOfMotionSessions.json';
 
 export const futureFoundationGrades = [5, 6, 7, 8, 9, 10] as const;
 export type FutureFoundationGrade = typeof futureFoundationGrades[number];
@@ -73,6 +74,7 @@ export const aiClassroomCatalog: Record<AiClassroomExam, Partial<Record<AiClassr
     physics: [
       { id: 'current-electricity', title: 'Current Electricity', sessions: sessionCatalog.jee },
       { id: 'mathematical-tools', title: 'Mathematical Tools', sessions: mathematicalToolsSessions },
+      { id: 'laws-of-motion', title: 'Laws of Motion', sessions: lawsOfMotionSessions },
     ],
     chemistry: demoChapter('chemistry'),
     maths: demoChapter('maths'),
@@ -81,6 +83,7 @@ export const aiClassroomCatalog: Record<AiClassroomExam, Partial<Record<AiClassr
     physics: [
       { id: 'current-electricity', title: 'Current Electricity', sessions: sessionCatalog.neet },
       { id: 'mathematical-tools', title: 'Mathematical Tools', sessions: mathematicalToolsSessions },
+      { id: 'laws-of-motion', title: 'Laws of Motion', sessions: lawsOfMotionSessions },
     ],
     chemistry: demoChapter('chemistry'),
     biology: demoChapter('biology'),

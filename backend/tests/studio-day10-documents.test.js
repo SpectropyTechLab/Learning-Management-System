@@ -64,6 +64,25 @@ test('Session Plan DOCX parser returns the eleven structured fields', async () =
   assert.equal(parsed.rows[0].screen_mapped, 'S01-01Mirror Mystery');
 });
 
+test('Session Plan upload identifies a Screen Script placed in the wrong slot', async () => {
+  const file = await docxFile([
+    '3. Screen-by-screen teacher scripts and branch specifications',
+    'S01-01 | Mirror Mystery',
+    'Word-for-word teacher narration',
+  ], 'screen-script.docx');
+  await assert.rejects(parseSessionPlanDocx(file), /appears to be a Screen Script.*Upload it in Screen Scripts/i);
+});
+
+test('Screen Script upload identifies a Session Plan placed in the wrong slot', async () => {
+  const headings = [
+    'Time / duration', 'Screen mapped', 'Learning objective / evidence', 'Pedagogy',
+    'Resources / assets', 'Teacher action / to-do', 'Narration / dialogue cue',
+    'Student action / reflection', 'Bloom / skills', 'References', 'Remarks / assessment',
+  ];
+  const file = await docxFile([...headings, '00:00-03:00', 'S01-01Mirror Mystery'], 'session-plan.docx');
+  await assert.rejects(parseScreenScriptDocx(file), /appears to be a Session Plan.*Upload it in Session Plan/i);
+});
+
 test('Screen Script DOCX parser stops before later production-prompt duplicates', async () => {
   const headings = [
     'Visual, animation and interaction assets', 'Word-for-word teacher narration',
