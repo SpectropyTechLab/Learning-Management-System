@@ -92,7 +92,7 @@ function spFocus(el){if(!el||!el.isConnected)return;let p=el.parentElement;while
  p.scrollTo({top:Math.max(0,Math.min(y,p.scrollHeight-ch)),behavior:'smooth'})}
 window.spFocus=spFocus;
 function show(){BODY.querySelectorAll('[data-s]').forEach(n=>{const s=+n.dataset.s;n.classList.toggle('fut',s>step);n.classList.toggle('now',s==step&&s>0);n.classList.toggle('past',s<step&&n.classList.contains('blk')||s<step&&n.classList.contains('ml'))});
- document.getElementById('foc').textContent='step '+step+'/'+maxs;const nw=BODY.querySelector('.now');if(nw){spFocus(nw);setTimeout(()=>spFocus(nw),450)}}
+ document.getElementById('foc').textContent='step '+step+'/'+maxs;const nw=BODY.querySelector('.now');if(nw&&!document.body.classList.contains('landing-preview')){spFocus(nw);setTimeout(()=>spFocus(nw),450)}}
 function next(){if(window.SIMHOOK&&SIMHOOK(1))return;if(step<maxs){step++;show()}else if(cur<D.slides.length-1){cur++;step=0;render()}}
 function prev(){if(window.SIMHOOK&&SIMHOOK(-1))return;if(step>0){step--;show()}else if(cur>0){cur--;render();step=maxs;show()}}
 function go(i){cur=i;step=0;render();ix(false)}
@@ -4038,12 +4038,26 @@ render();
 if(new URLSearchParams(location.search).has('landing-preview')){
  document.body.classList.add('landing-preview');
  const previewStyle=document.createElement('style');
- previewStyle.textContent='body.landing-preview #hdr,body.landing-preview #ix,body.landing-preview #pnl,body.landing-preview #blank,body.landing-preview #anFab,body.landing-preview #anBar,body.landing-preview #anLay,body.landing-preview #anLive,body.landing-preview .grip,body.landing-preview .ctl{display:none!important}body.landing-preview #body{top:0;height:1080px}body.landing-preview .pn:hover{outline:0;resize:none}';
+ previewStyle.textContent='body.landing-preview #hdr,body.landing-preview #ix,body.landing-preview #pnl,body.landing-preview #blank,body.landing-preview #anFab,body.landing-preview #anBar,body.landing-preview #anLay,body.landing-preview #anLive,body.landing-preview .grip,body.landing-preview .ctl{display:none!important}body.landing-preview #body{top:0;height:984px}body.landing-preview .pn:hover{outline:0;resize:none}';
  document.head.appendChild(previewStyle);
- const fitPreview=()=>{const scale=Math.max(innerWidth/1920,innerHeight/960);ST.style.top='0';ST.style.transformOrigin='top center';ST.style.transform=`translateX(-50%) scale(${scale})`};
+ let interactive=false;
+ const fitPreview=()=>{
+  ST.style.top='50%';ST.style.transformOrigin='center';
+  if(interactive){ST.style.height='1080px';ST.style.transform=`translate(-50%,-50%) scale(${innerWidth/1920},${innerHeight/1080})`}
+  else {ST.style.height='984px';const scale=Math.min(innerWidth/1920,innerHeight/984);ST.style.transform=`translate(-50%,-50%) scale(${scale})`}
+ };
+ const setInteractive=enabled=>{
+  interactive=enabled;
+  document.body.classList.toggle('landing-preview',!enabled);
+  fitPreview();
+ };
+ addEventListener('message',event=>{
+  if(event.source!==parent||event.data?.type!=='spectropy-landing-lesson-mode')return;
+  setInteractive(event.data.interactive===true);
+ });
  addEventListener('resize',fitPreview);fitPreview();
  setInterval(()=>{
-  if(document.hidden)return;
+  if(document.hidden||interactive)return;
   if(step<maxs){step++;show()}
   else {cur=cur<D.slides.length-1?cur+1:0;step=0;render()}
  },4200);
