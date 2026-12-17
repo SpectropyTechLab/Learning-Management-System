@@ -20,12 +20,39 @@ const PREVIEW_URL_SECONDS = 300;
 const PREVIEW_URL_REUSE_SECONDS = 240;
 const MAX_PREVIEW_URLS = 256;
 const previewUrlCache = new Map();
+const MAX_RUNTIME_ASSET_CACHE_BYTES = 32 * 1024 * 1024;
+const MAX_CACHED_RUNTIME_ASSET_BYTES = 2 * 1024 * 1024;
+const runtimeAssetCache = new Map();
+let runtimeAssetCacheBytes = 0;
 
 const trimPreviewUrlCache = () => {
   while (previewUrlCache.size > MAX_PREVIEW_URLS) {
     const oldestKey = previewUrlCache.keys().next().value;
     if (oldestKey === undefined) return;
     previewUrlCache.delete(oldestKey);
+  }
+};
+
+const getCachedRuntimeAsset = (storageKey) => {
+  const cached = runtimeAssetCache.get(storageKey);
+  if (!cached) return null;
+  runtimeAssetCache.delete(storageKey);
+  runtimeAssetCache.set(storageKey, cached);
+  return cached;
+};
+
+const cacheRuntimeAsset = (storageKey, asset) => {
+  if (!asset?.buffer || asset.buffer.length > MAX_CACHED_RUNTIME_ASSET_BYTES) return;
+  const existing = runtimeAssetCache.get(storageKey);
+  if (existing) runtimeAssetCacheBytes -= existing.buffer.length;
+  runtimeAssetCache.delete(storageKey);
+  runtimeAssetCache.set(storageKey, asset);
+  runtimeAssetCacheBytes += asset.buffer.length;
+  while (runtimeAssetCacheBytes > MAX_RUNTIME_ASSET_CACHE_BYTES && runtimeAssetCache.size) {
+    const oldestKey = runtimeAssetCache.keys().next().value;
+    const oldest = runtimeAssetCache.get(oldestKey);
+    runtimeAssetCache.delete(oldestKey);
+    runtimeAssetCacheBytes -= oldest?.buffer?.length || 0;
   }
 };
 
@@ -238,9 +265,16 @@ export const loadRuntimeAsset = async ({ launchToken, requestedPath }) => {
     ? version.storage_key
     : `${normalizeStudioRuntimePath(runtime.package_prefix, 'Runtime package prefix')}/${manifestPath}`;
   if (!storageKey) throw new AppError('Runtime asset storage is unavailable', 404);
-  const { data, error } = await supabase.storage.from(BUCKET).download(storageKey);
-  if (error || !data) throw new AppError('Unable to load runtime asset', 502);
-  const buffer = Buffer.from(await data.arrayBuffer());
+  const cachedAsset = getCachedRuntimeAsset(storageKey);
+  let buffer = cachedAsset?.buffer;
+  let etag = cachedAsset?.etag;
+  if (!buffer) {
+    const { data, error } = await supabase.storage.from(BUCKET).download(storageKey);
+    if (error || !data) throw new AppError('Unable to load runtime asset', 502);
+    buffer = Buffer.from(await data.arrayBuffer());
+    etag = createHash('sha256').update(buffer).digest('hex');
+    cacheRuntimeAsset(storageKey, { buffer, etag });
+  }
   let scormRuntime = null;
   if (payload.scormAttemptId && payload.scormEdition && payload.scormScoIdentifier) {
     const state = (await dbQuery(
@@ -262,7 +296,7 @@ export const loadRuntimeAsset = async ({ launchToken, requestedPath }) => {
     // serving index.html as plain text makes an iframe display the source code,
     // and `nosniff` correctly prevents the browser from repairing it.
     mimeType: mime.lookup(file.path) || file.mime_type || 'application/octet-stream',
-    etag: createHash('sha256').update(buffer).digest('hex'),
+    etag,
     isEntryPoint: assetPath.toLowerCase() === runtimeEntryPoint.toLowerCase(),
     scormRuntime,
   };
@@ -296,9 +330,12 @@ export const getRuntimePreview = async ({ versionId: rawVersionId, user, allowAu
   if (!version || !canAccessTenant(version.client_id, user)) {
     throw new AppError('Resource version not found', 404);
   }
-  if (!version.storage_key) throw new AppError('This Resource version has no previewable file', 404);
+  const optimized = version.metadata_json?.delivery?.optimized;
+  const previewStorageKey = optimized?.storage_key || version.storage_key;
+  const previewMimeType = optimized?.mime_type || version.mime_type;
+  if (!previewStorageKey) throw new AppError('This Resource version has no previewable file', 404);
   const now = Date.now();
-  const cacheKey = `${BUCKET}:${version.id}:${version.storage_key}`;
+  const cacheKey = `${BUCKET}:${version.id}:${previewStorageKey}`;
   const cached = previewUrlCache.get(cacheKey);
   if (cached && cached.reusableUntil > now && cached.signedExpiresAt > now) {
     previewUrlCache.delete(cacheKey);
@@ -306,11 +343,11 @@ export const getRuntimePreview = async ({ versionId: rawVersionId, user, allowAu
     return {
       url: cached.url,
       expires_in_seconds: Math.max(1, Math.floor((cached.signedExpiresAt - now) / 1_000)),
-      mime_type: version.mime_type,
+      mime_type: previewMimeType,
     };
   }
   previewUrlCache.delete(cacheKey);
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(version.storage_key, PREVIEW_URL_SECONDS);
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(previewStorageKey, PREVIEW_URL_SECONDS);
   if (error || !data?.signedUrl) throw new AppError('Unable to create Resource preview link', 502);
   const signedExpiresAt = now + PREVIEW_URL_SECONDS * 1_000;
   previewUrlCache.set(cacheKey, {
@@ -322,7 +359,7 @@ export const getRuntimePreview = async ({ versionId: rawVersionId, user, allowAu
   return {
     url: data.signedUrl,
     expires_in_seconds: PREVIEW_URL_SECONDS,
-    mime_type: version.mime_type,
+    mime_type: previewMimeType,
   };
 };
 

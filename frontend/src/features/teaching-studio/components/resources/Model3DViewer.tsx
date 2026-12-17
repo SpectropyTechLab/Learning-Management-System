@@ -437,6 +437,7 @@ export default function Model3DViewer({
 
   const canvasMode = mode === 'canvas';
   const directCameraInteraction = !canvasMode;
+  const showModelOverlays = !canvasMode || selected;
   const controlSize = compact ? 'h-8 w-8' : 'h-9 w-9';
 
   if (!active) {
@@ -470,7 +471,7 @@ export default function Model3DViewer({
     ar: mode === 'runtime' || mode === 'preview' ? true : undefined,
     loading: 'eager',
     onDoubleClick: addHotspot,
-  }, settings.hotspots.map((hotspot) => createElement('button', {
+  }, (showModelOverlays ? settings.hotspots : []).map((hotspot) => createElement('button', {
     key: hotspot.id,
     type: 'button',
     slot: `hotspot-${hotspot.id}`,
@@ -516,7 +517,7 @@ export default function Model3DViewer({
       <button type="button" onClick={(event) => { event.stopPropagation(); zoomCamera(1.14); }} className="grid h-9 w-9 place-items-center rounded-lg hover:bg-white/15" title="Zoom out"><Minus size={17}/></button>
     </div>}
 
-    {animations.length > 0 && <button type="button" onClick={(event) => { event.stopPropagation(); togglePlayback(); }} title={playing ? 'Pause model animation' : 'Play model animation'} className="absolute bottom-2 left-2 z-20 grid h-10 w-10 place-items-center border border-white bg-slate-700/85 text-white shadow-lg backdrop-blur-sm">{playing ? <Pause size={18}/> : <Play size={18}/>}</button>}
+    {showModelOverlays && animations.length > 0 && <button type="button" onClick={(event) => { event.stopPropagation(); togglePlayback(); }} title={playing ? 'Pause model animation' : 'Play model animation'} className="absolute bottom-2 left-2 z-20 grid h-10 w-10 place-items-center border border-white bg-slate-700/85 text-white shadow-lg backdrop-blur-sm">{playing ? <Pause size={18}/> : <Play size={18}/>}</button>}
 
     {hasAuthorControls && !controlsVisible && <button type="button" onClick={(event) => { event.stopPropagation(); setControlsVisible(true); }} title="Show 3D model tools" className="absolute bottom-2 right-2 z-20 grid h-9 w-9 place-items-center rounded-full border border-white/70 bg-slate-950/80 text-white shadow-lg backdrop-blur"><SlidersHorizontal size={17}/></button>}
     {hasAuthorControls && controlsVisible && <div className={`absolute bottom-2 right-2 z-30 flex items-center border border-white/60 bg-slate-950/85 text-white shadow-lg backdrop-blur ${compact ? 'max-w-[calc(100%-1rem)] gap-1 rounded-lg p-1' : 'max-w-[calc(100%-1rem)] gap-2 rounded-xl p-2'}`} onClick={(event) => event.stopPropagation()}>

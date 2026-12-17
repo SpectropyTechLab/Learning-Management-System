@@ -43,7 +43,7 @@ export default function AiClassroomIntro() {
           <p className="mb-2 text-xs font-bold uppercase tracking-[.14em] text-slate-500">Featured lesson · Physics / Laws of Motion</p>
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-[#101318] shadow-[0_20px_45px_-25px_rgba(11,43,93,.6)]" onMouseEnter={() => setLessonMode(true)} onMouseLeave={() => setLessonMode(false)}>
             <div className="relative aspect-[80/41] overflow-hidden bg-[#101318]">
-              <iframe ref={frameRef} src={previewPath} title="Interactive Laws of Motion lesson" loading="eager" sandbox="allow-scripts allow-forms allow-modals allow-pointer-lock" onLoad={() => frameRef.current?.contentWindow?.postMessage({ type: 'spectropy-landing-lesson-mode', interactive }, '*')} className="absolute inset-0 h-full w-full border-0" />
+              <iframe ref={frameRef} src={previewPath} title="Interactive Laws of Motion lesson" loading="eager" sandbox="allow-scripts allow-forms allow-modals allow-pointer-lock" allow="fullscreen" allowFullScreen onLoad={() => frameRef.current?.contentWindow?.postMessage({ type: 'spectropy-landing-lesson-mode', interactive }, '*')} className="absolute inset-0 h-full w-full border-0" />
               {!interactive && <span className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-slate-950/80 px-3 py-1.5 text-xs font-semibold text-white">Hover to control</span>}
             </div>
           </div>
