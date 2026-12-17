@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.spectropy.lms",
+      "sha256_cert_fingerprints": [
+        "25:43:3E:01:55:98:D8:05:4F:71:51:5E:95:0C:04:5E:50:C5:BB:BC:1C:C3:D4:40:84:C0:CE:FF:0E:6F:02:7A"
+      ]
+    }
+  }
+]
