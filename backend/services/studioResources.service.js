@@ -3,6 +3,7 @@ import supabase from '../config/supabaseClient.js';
 import { getClient, query as dbQuery } from '../repositories/db.repository.js';
 import { AppError } from '../utils/errors.js';
 import { inspectRuntimePackage } from './studioPackageInspection.service.js';
+import { createResourceDeliveryVariants } from './studioResourceOptimization.service.js';
 
 const BUCKET = process.env.STUDIO_RESOURCES_BUCKET || 'studio-resources';
 const AUTHOR_ROLES = new Set(['super_admin', 'content_authorizer']);
@@ -153,15 +154,20 @@ const normalizeVersionInput = (body, file, resourceType) => {
   };
 };
 
+const uploadBuffer = async ({ storageKey, buffer, mimeType }) => {
+  const { error } = await supabase.storage.from(BUCKET).upload(storageKey, buffer, {
+    contentType: mimeType,
+    cacheControl: '31536000',
+    upsert: false,
+  });
+  if (error) throw new AppError(`Unable to upload Studio resource: ${error.message}`, 502);
+};
+
 const uploadFile = async (file) => {
   if (!file?.buffer?.length) return null;
   const storageKey = `resources/${randomUUID()}-${safePathName(file.originalname)}`;
   const mimeType = file.mimetype || 'application/octet-stream';
-  const { error } = await supabase.storage.from(BUCKET).upload(storageKey, file.buffer, {
-    contentType: mimeType,
-    upsert: false,
-  });
-  if (error) throw new AppError(`Unable to upload Studio resource: ${error.message}`, 502);
+  await uploadBuffer({ storageKey, buffer: file.buffer, mimeType });
   return {
     storageKey,
     originalFileName: String(file.originalname || 'resource'),
@@ -194,6 +200,41 @@ const prepareVersionUpload = async ({ resourceType, body, file }) => {
   try {
     upload = await uploadFile(file);
     if (upload?.storageKey) cleanupKeys.push(upload.storageKey);
+    const variants = await createResourceDeliveryVariants({ resourceType, file });
+    const delivery = {};
+    if (variants.optimized) {
+      const storageKey = `delivery/${randomUUID()}-optimized.${variants.optimized.extension}`;
+      await uploadBuffer({ storageKey, buffer: variants.optimized.buffer, mimeType: variants.optimized.mimeType });
+      cleanupKeys.push(storageKey);
+      delivery.optimized = {
+        storage_key: storageKey,
+        mime_type: variants.optimized.mimeType,
+        file_size: variants.optimized.buffer.length,
+        width: variants.optimized.width || null,
+        height: variants.optimized.height || null,
+        animated: Boolean(variants.optimized.animated),
+        optimization: variants.optimized.optimization,
+      };
+    }
+    if (variants.thumbnail) {
+      const storageKey = `delivery/${randomUUID()}-thumbnail.${variants.thumbnail.extension}`;
+      await uploadBuffer({ storageKey, buffer: variants.thumbnail.buffer, mimeType: variants.thumbnail.mimeType });
+      cleanupKeys.push(storageKey);
+      delivery.thumbnail = {
+        storage_key: storageKey,
+        mime_type: variants.thumbnail.mimeType,
+        file_size: variants.thumbnail.buffer.length,
+      };
+    }
+    if (Object.keys(delivery).length) {
+      versionInput.metadata = {
+        ...versionInput.metadata,
+        delivery: {
+          ...delivery,
+          original_file_size: upload?.fileSize || null,
+        },
+      };
+    }
     if (!inspection) return { upload, versionInput, cleanupKeys };
 
     const packagePrefix = ['browser_zip', 'scorm'].includes(inspection.kind)
@@ -204,6 +245,7 @@ const prepareVersionUpload = async ({ resourceType, body, file }) => {
       const storageKey = `${packagePrefix}/${packageFile.path}`;
       const { error } = await supabase.storage.from(BUCKET).upload(storageKey, packageFile.buffer, {
         contentType: packageFile.mimeType,
+        cacheControl: '31536000',
         upsert: false,
       });
       if (error) throw new AppError(`Unable to upload package file ${packageFile.path}: ${error.message}`, 502);
@@ -255,14 +297,15 @@ const insertVersion = async (db, { resource, versionNo, upload, versionInput, us
     `INSERT INTO resource_versions (
        resource_id, version_number, storage_key, original_file_name, mime_type,
        file_size, checksum_sha256, external_url, width, height,
-       duration_seconds, entry_point, metadata_json, uploaded_by
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14)
+       duration_seconds, entry_point, metadata_json, thumbnail_storage_key, uploaded_by
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $15)
      RETURNING *`,
     [resource.id, versionNo, upload?.storageKey || null, upload?.originalFileName || null,
       upload?.mimeType || null, upload?.fileSize ?? null, upload?.checksumSha256 || null,
       versionInput.externalUrl, versionInput.width, versionInput.height,
       versionInput.durationSeconds, versionInput.entryPoint,
-      JSON.stringify(versionInput.metadata), user?.id || null]
+      JSON.stringify(versionInput.metadata), versionInput.metadata?.delivery?.thumbnail?.storage_key || null,
+      user?.id || null]
   );
   return result.rows[0];
 };
@@ -473,6 +516,9 @@ const storageKeysForVersions = (versions) => {
   const keys = [];
   for (const version of versions) {
     if (version.storage_key) keys.push(version.storage_key);
+    const delivery = version.metadata_json?.delivery;
+    if (delivery?.optimized?.storage_key) keys.push(delivery.optimized.storage_key);
+    if (delivery?.thumbnail?.storage_key) keys.push(delivery.thumbnail.storage_key);
     const runtime = version.metadata_json?.runtime;
     if (!runtime?.package_prefix || !Array.isArray(runtime.files)) continue;
     for (const file of runtime.files) {

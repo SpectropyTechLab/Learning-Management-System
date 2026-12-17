@@ -658,7 +658,7 @@ function BoundResource({ element, bounds, selected = false, cropRequestToken, mo
           ) : null}
         </>
       ) : null}
-      <button
+      {(resource.resource_type !== 'model_3d' || selected) && <button
         type="button"
         onClick={(event) => {
           event.stopPropagation();
@@ -673,7 +673,7 @@ function BoundResource({ element, bounds, selected = false, cropRequestToken, mo
         aria-label={fullScreen ? 'Exit full screen' : 'View resource in full screen'}
       >
         {fullScreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
-      </button>
+      </button>}
     </div>
   );
 }
