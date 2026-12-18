@@ -1,0 +1,30 @@
+{
+  "name": "spectropy-mac",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Spectropy desktop app for macOS",
+  "main": "main.cjs",
+  "scripts": {
+    "build:mac": "electron-builder --mac dmg --universal --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.spectropy.lms",
+    "productName": "Spectropy LMS",
+    "files": ["main.cjs", "package.json"],
+    "directories": { "output": "dist" },
+    "mac": {
+      "category": "public.app-category.education",
+      "icon": "assets/icon.icns",
+      "identity": null,
+      "notarize": false,
+      "target": [{ "target": "dmg", "arch": ["universal"] }]
+    },
+    "dmg": {
+      "title": "Spectropy LMS"
+    }
+  }
+}
