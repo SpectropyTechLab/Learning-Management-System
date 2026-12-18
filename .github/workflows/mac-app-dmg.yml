@@ -1,0 +1,43 @@
+name: Mac app DMG
+
+on:
+  push:
+    branches:
+      - feature/Dhanunjaya
+    paths:
+      - mac-app/**
+      - .github/workflows/mac-app-dmg.yml
+      - frontend/public/logo.png
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: mac-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mac-app/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Build Spectropy icon
+        run: bash scripts/make-icon.sh
+      - name: Build unsigned universal DMG
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npm run build:mac
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: spectropy-mac-installer
+          path: mac-app/dist/*.dmg
+          if-no-files-found: error
+          retention-days: 30
