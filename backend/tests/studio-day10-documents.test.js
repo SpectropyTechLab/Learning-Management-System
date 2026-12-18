@@ -132,3 +132,12 @@ test('Screen Script v2 parser preserves required sections and table cells', asyn
   assert.deepEqual(parsed.scripts[0].sections[0].blocks[0].rows, [['x^{2} + y_{1}', 'Value B']]);
   assert.equal(parsed.scripts[0].sections[0].blocks[1].src, `data:image/png;base64,${png}`);
 });
+
+test('Screen Script v2 parser keeps Screen identifiers beyond 99', async () => {
+  const children = [99, 100, 112].map((number) =>
+    new Paragraph({ text: `S01-${number} | Screen ${number}`, heading: HeadingLevel.HEADING_2 }));
+  const buffer = await Packer.toBuffer(new Document({ sections: [{ children }] }));
+  const parsed = await parseScreenScriptDocx({ buffer, originalname: 'many-screens.docx' });
+  assert.deepEqual(parsed.scripts.map((script) => script.screen_key), ['S01-99', 'S01-100', 'S01-112']);
+  assert.deepEqual(parsed.scripts.map((script) => script.screen_number), [99, 100, 112]);
+});
