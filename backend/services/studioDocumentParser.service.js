@@ -177,7 +177,21 @@ const compactScreenScriptDocx = (buffer) => {
   // Keep styles, numbering, merged cells and vertical alignment of text runs.
   const presentationTags = /<w:(?:rFonts|spacing|shd|bottom|right|left|top|tcW|vAlign|szCs|bCs|sz|color|gridCol|cantSplit)\b[^<>]*\/>/g;
   const xml = document.getData().toString('utf8');
-  const compacted = xml.replace(presentationTags, '');
+  // Generated chapter packs can contain tens of thousands of runs with
+  // repeated formatting. Mammoth expands every run into a DOM node, so strip
+  // presentation-only run properties before conversion. Keep vertAlign for
+  // superscript/subscript equations and paragraph styles for screen headings.
+  const compacted = xml
+    .replace(/<w:rPr\b[^>]*>([\s\S]*?)<\/w:rPr>/g, (_, properties) => {
+      const alignment = (properties.match(/<w:vertAlign\b[^<>]*\/>/g) || []).join('');
+      return alignment ? `<w:rPr>${alignment}</w:rPr>` : '';
+    })
+    .replace(/<w:pPr\b[^>]*>([\s\S]*?)<\/w:pPr>/g, (_, properties) => {
+      const semantic = (properties.match(/<w:pStyle\b[^<>]*\/>/g) || []).join('') +
+        (properties.match(/<w:numPr\b[^>]*>[\s\S]*?<\/w:numPr>/g) || []).join('');
+      return semantic ? `<w:pPr>${semantic}</w:pPr>` : '';
+    })
+    .replace(presentationTags, '');
   archive.updateFile(document.entryName, Buffer.from(compacted));
   return archive.toBuffer();
 };
