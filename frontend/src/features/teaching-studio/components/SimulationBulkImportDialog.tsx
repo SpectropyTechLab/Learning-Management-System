@@ -28,6 +28,17 @@ type Props = {
 const bytes = (value: number) => value >= 1024 * 1024
   ? `${(value / (1024 * 1024)).toFixed(1)} MB`
   : `${Math.max(1, Math.round(value / 1024))} KB`;
+const IMPORT_BATCH_SIZE = 8;
+const combineResults = (batches: SimulationBulkResult[]): SimulationBulkResult => ({
+  schema: 'spectropy.simulation-bulk-result.v1',
+  imported: batches.flatMap((batch) => batch.imported),
+  counts: {
+    simulations: batches.reduce((count, batch) => count + batch.counts.simulations, 0),
+    existing_screens_updated: batches.reduce((count, batch) => count + batch.counts.existing_screens_updated, 0),
+    screens_created: batches.reduce((count, batch) => count + batch.counts.screens_created, 0),
+    resources_created: batches.reduce((count, batch) => count + batch.counts.resources_created, 0),
+  },
+});
 
 export default function SimulationBulkImportDialog({ sessionId, onClose, onImported }: Props) {
   const [file, setFile] = useState<File | null>(null);
@@ -36,6 +47,7 @@ export default function SimulationBulkImportDialog({ sessionId, onClose, onImpor
   const [busy, setBusy] = useState<'analyzing' | 'importing' | null>(null);
   const [error, setError] = useState('');
   const [result, setResult] = useState<SimulationBulkResult | null>(null);
+  const [importProgress, setImportProgress] = useState({ completed: 0, total: 0 });
   const abortRef = useRef<AbortController | null>(null);
   const approveAllRef = useRef<HTMLInputElement | null>(null);
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -47,6 +59,7 @@ export default function SimulationBulkImportDialog({ sessionId, onClose, onImpor
     setFile(nextFile);
     setPreflight(null);
     setResult(null);
+    setImportProgress({ completed: 0, total: 0 });
     setError('');
     setBusy('analyzing');
     try {
@@ -123,17 +136,31 @@ export default function SimulationBulkImportDialog({ sessionId, onClose, onImpor
     abortRef.current = controller;
     setBusy('importing');
     setError('');
+    setImportProgress({ completed: 0, total: chosen.length });
+    const completed: SimulationBulkResult[] = [];
     try {
-      const imported = await commitSimulationBulkImport(
-        sessionId,
-        file,
-        preflight.simulations.map((simulation) => rows[simulation.id]),
-        controller.signal,
-      );
-      setResult(imported);
-      await onImported(imported);
+      const plan = chosen.map((simulation) => rows[simulation.id]);
+      for (let offset = 0; offset < plan.length; offset += IMPORT_BATCH_SIZE) {
+        const batch = plan.slice(offset, offset + IMPORT_BATCH_SIZE);
+        const imported = await commitSimulationBulkImport(sessionId, file, batch, controller.signal);
+        completed.push(imported);
+        setImportProgress({ completed: Math.min(offset + batch.length, plan.length), total: plan.length });
+      }
+      const combined = combineResults(completed);
+      setResult(combined);
+      await onImported(combined);
     } catch (requestError) {
-      if (!controller.signal.aborted) setError(simulationBulkImportError(requestError));
+      if (completed.reduce((count, batch) => count + batch.counts.simulations, 0) === chosen.length) {
+        setError(`All simulations were imported, but the Screen list did not refresh. Reload the editor to view them. ${simulationBulkImportError(requestError)}`);
+      } else if (completed.length) {
+        const partial = combineResults(completed);
+        try { await onImported(partial); } catch { /* The import result still needs to be shown. */ }
+        setPreflight(null);
+        setError(`${partial.counts.simulations} simulations were imported before this request stopped. The current batch may also have finished on the server. Check the Screens before analyzing the ZIP again. ${simulationBulkImportError(requestError)}`);
+      } else if (!controller.signal.aborted) {
+        setPreflight(null);
+        setError(`The import result is unknown. Check the Screens before analyzing the ZIP again. ${simulationBulkImportError(requestError)}`);
+      }
     } finally {
       if (!controller.signal.aborted) setBusy(null);
     }
@@ -153,10 +180,10 @@ export default function SimulationBulkImportDialog({ sessionId, onClose, onImpor
       <header className="flex items-center gap-3 border-b border-slate-200 px-5 py-3">
         <span className="grid h-10 w-10 place-items-center rounded-xl bg-violet-100 text-violet-800"><Archive size={21} /></span>
         <div className="min-w-0 flex-1"><h2 className="font-bold text-slate-900">Bulk import external simulations</h2><p className="text-xs text-slate-500">Analyze a ZIP, map each simulation to a Screen, then approve the complete plan.</p></div>
-        <button type="button" onClick={cancelOrClose} className="grid h-9 w-9 place-items-center rounded-lg border hover:bg-slate-100" aria-label={busy ? 'Cancel safely' : 'Close'}><X size={17} /></button>
+        <button type="button" onClick={cancelOrClose} className="grid h-9 w-9 place-items-center rounded-lg border hover:bg-slate-100" aria-label={busy ? 'Stop import' : 'Close'}><X size={17} /></button>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto p-5">
-        {busy ? <div className="grid min-h-72 place-items-center text-center"><div><LoaderCircle className="mx-auto animate-spin text-violet-700" size={34} /><p className="mt-3 font-bold text-slate-900">{busy === 'analyzing' ? 'Inspecting simulation packages…' : 'Creating Resources and updating Screens…'}</p><p className="mt-1 text-sm text-slate-500">{busy === 'analyzing' ? 'Checking entry files, assets, safety and compatibility.' : 'The operation will roll back if any required step fails.'}</p><button type="button" onClick={cancelOrClose} className="mt-4 rounded-lg border px-4 py-2 text-sm font-semibold">Cancel safely</button></div></div> : null}
+        {busy ? <div className="grid min-h-72 place-items-center text-center"><div><LoaderCircle className="mx-auto animate-spin text-violet-700" size={34} /><p className="mt-3 font-bold text-slate-900">{busy === 'analyzing' ? 'Inspecting simulation packages…' : `Importing simulations ${importProgress.completed + 1}–${Math.min(importProgress.completed + IMPORT_BATCH_SIZE, importProgress.total)} of ${importProgress.total}…`}</p><p className="mt-1 text-sm text-slate-500">{busy === 'analyzing' ? 'Checking entry files, assets, safety and compatibility.' : `${importProgress.completed} imported. Each group rolls back if a required step fails; completed groups remain saved.`}</p><button type="button" onClick={cancelOrClose} className="mt-4 rounded-lg border px-4 py-2 text-sm font-semibold">Stop import</button></div></div> : null}
         {!busy && !preflight && !result ? <label className="grid min-h-72 cursor-pointer place-items-center rounded-2xl border-2 border-dashed border-violet-300 bg-violet-50/50 p-8 text-center hover:bg-violet-50"><span><FileArchive className="mx-auto text-violet-700" size={38} /><span className="mt-3 block font-bold text-slate-900">Choose simulation ZIP</span><span className="mt-1 block max-w-xl text-sm text-slate-600">Use one folder per simulation with index.html and its assets, standalone HTML files, or nested simulation ZIP packages. Maximum 250 MB.</span></span><input type="file" accept=".zip,application/zip" className="sr-only" onChange={(event) => { const next = event.target.files?.[0]; if (next) void analyze(next); }} /></label> : null}
         {error ? <div className="mt-4 flex gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"><AlertTriangle className="shrink-0" size={18} />{error}</div> : null}
         {!busy && preflight && !result ? <div className="space-y-4">

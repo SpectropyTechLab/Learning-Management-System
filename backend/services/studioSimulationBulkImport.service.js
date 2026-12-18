@@ -79,13 +79,15 @@ const zipStandaloneHtml = ({ entry, assets, fileName, stripPrefix = '' }) => {
 
 const candidateId = (sourcePath) => createHash('sha256').update(sourcePath).digest('hex').slice(0, 20);
 
-const buildCandidateFiles = (file) => {
+const buildCandidateFiles = (file, selectedIds = null) => {
   const entries = safeArchiveEntries(file);
   const candidates = [];
   const nestedZipPaths = new Set(entries.filter((entry) => /\.zip$/i.test(entry.path)).map((entry) => entry.path));
   for (const entry of entries.filter((candidate) => /\.zip$/i.test(candidate.path))) {
+    const id = candidateId(`nested:${entry.path}`);
+    if (selectedIds && !selectedIds.has(id)) continue;
     candidates.push({
-      id: candidateId(`nested:${entry.path}`),
+      id,
       source_path: entry.path,
       title: cleanTitle(entry.path),
       file: { originalname: path.posix.basename(entry.path), mimetype: 'application/zip', buffer: entry.buffer },
@@ -110,8 +112,10 @@ const buildCandidateFiles = (file) => {
     const relativeHtml = html.map((entry) => entry.path.slice(prefix.length));
     const indexPosition = relativeHtml.findIndex((name) => name.toLowerCase() === 'index.html');
     if (indexPosition >= 0) {
+      const id = candidateId(`folder:${folder}`);
+      if (selectedIds && !selectedIds.has(id)) continue;
       candidates.push({
-        id: candidateId(`folder:${folder}`),
+        id,
         source_path: folder,
         title: cleanTitle(folder),
         file: zipFile(folderEntries, `${folder.replace(/[^a-zA-Z0-9._-]+/g, '_') || 'simulation'}.zip`, prefix),
@@ -121,9 +125,11 @@ const buildCandidateFiles = (file) => {
     }
     const assets = folderEntries.filter((entry) => !/\.html?$/i.test(entry.path));
     for (const entry of html) {
+      const id = candidateId(`folder-html:${entry.path}`);
+      if (selectedIds && !selectedIds.has(id)) continue;
       const relativePath = entry.path.slice(prefix.length);
       candidates.push({
-        id: candidateId(`folder-html:${entry.path}`),
+        id,
         source_path: entry.path,
         title: cleanTitle(relativePath),
         file: zipStandaloneHtml({
@@ -145,8 +151,10 @@ const buildCandidateFiles = (file) => {
   const rootHtml = sharedEntries.filter((candidate) => !candidate.path.includes('/') && /\.html?$/i.test(candidate.path));
   const sharedAssets = sharedEntries.filter((entry) => !rootHtml.includes(entry));
   for (const entry of rootHtml) {
+    const id = candidateId(`html:${entry.path}`);
+    if (selectedIds && !selectedIds.has(id)) continue;
     candidates.push({
-      id: candidateId(`html:${entry.path}`),
+      id,
       source_path: entry.path,
       title: cleanTitle(entry.path),
       file: zipStandaloneHtml({
@@ -163,7 +171,7 @@ const buildCandidateFiles = (file) => {
   return candidates;
 };
 
-const inspectCandidates = (file) => buildCandidateFiles(file).map((candidate, index) => {
+const inspectCandidates = (file, selectedIds = null) => buildCandidateFiles(file, selectedIds).map((candidate, index) => {
   try {
     const inspection = inspectRuntimePackage({
       resourceType: 'simulation',
@@ -295,9 +303,10 @@ const restoreScreen = async (snapshot, ports, user) => {
 
 export const commitSimulationBulkImport = async ({ sessionId, file, plan, user, signal, ports: providedPorts = {} }) => {
   const ports = { ...defaultPorts, ...providedPorts };
-  const candidates = inspectCandidates(file);
-  const byId = new Map(candidates.map((candidate) => [candidate.id, candidate]));
   if (!Array.isArray(plan) || !plan.length) throw new AppError('Choose at least one simulation to import', 400, 'SIMULATION_BULK_PLAN_REQUIRED');
+  const selectedIds = new Set(plan.filter((item) => item?.action !== 'skip').map((item) => String(item?.candidate_id || '')));
+  const candidates = inspectCandidates(file, selectedIds);
+  const byId = new Map(candidates.map((candidate) => [candidate.id, candidate]));
   const listing = await ports.listScreens(sessionId, user);
   const screenIds = new Set(listing.screens.map((screen) => Number(screen.id)));
   const snapshots = new Map();

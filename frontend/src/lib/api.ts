@@ -89,8 +89,14 @@ export const getApiErrorDetails = (
     return {
       code: axiosError.code,
       message: axiosError.code === 'ECONNABORTED'
-        ? 'The server took too long to respond. Please try again.'
-        : 'The server could not be reached. Check your connection and try again.',
+        ? 'The request timed out before a response was received. The server may still be processing it; check for saved changes before trying again.'
+        : 'No response was received. The service, gateway, or connection may have failed. Check for saved changes before trying again.',
+    };
+  }
+  if (axiosError?.response && [502, 503, 504].includes(axiosError.response.status)) {
+    return {
+      status: axiosError.response.status,
+      message: `The service returned ${axiosError.response.status} while processing this request. Check for saved changes before trying again.`,
     };
   }
   const message = nested?.message ?? legacyMessage ?? payload.message ?? (error instanceof Error ? error.message : undefined);

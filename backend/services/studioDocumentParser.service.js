@@ -98,7 +98,7 @@ const hasSessionPlanHeadings = (lines) => lines.some((_, index) =>
   SESSION_PLAN_HEADINGS.every((heading, offset) => lines[index + offset] === heading));
 const looksLikeScreenScripts = (text) =>
   /3\.\s*Screen-by-screen teacher scripts/i.test(text)
-  || (/S\d{1,2}-\d{1,2}\s*\|/.test(text)
+  || (/S\d+-\d+\s*\|/.test(text)
     && (/Word-for-word teacher narration/i.test(text) || /Layout Skeleton \(in detail\)/i.test(text)));
 
 export const parseSessionPlanDocx = async (file) => {
@@ -121,7 +121,7 @@ export const parseSessionPlanDocx = async (file) => {
   const rows = [];
   for (let offset = 0; offset + SESSION_PLAN_FIELDS.length <= cells.length; offset += SESSION_PLAN_FIELDS.length) {
     const values = cells.slice(offset, offset + SESSION_PLAN_FIELDS.length);
-    if (!/^\d{1,2}:\d{2}/.test(values[0]) || !/^S\d{1,2}-\d{1,2}/i.test(values[1])) break;
+    if (!/^\d{1,2}:\d{2}/.test(values[0]) || !/^S\d+-\d+/i.test(values[1])) break;
     rows.push(Object.fromEntries(SESSION_PLAN_FIELDS.map((field, index) => [field, values[index]])));
   }
   if (rows.length === 0) {
@@ -177,7 +177,21 @@ const compactScreenScriptDocx = (buffer) => {
   // Keep styles, numbering, merged cells and vertical alignment of text runs.
   const presentationTags = /<w:(?:rFonts|spacing|shd|bottom|right|left|top|tcW|vAlign|szCs|bCs|sz|color|gridCol|cantSplit)\b[^<>]*\/>/g;
   const xml = document.getData().toString('utf8');
-  const compacted = xml.replace(presentationTags, '');
+  // Generated chapter packs can contain tens of thousands of runs with
+  // repeated formatting. Mammoth expands every run into a DOM node, so strip
+  // presentation-only run properties before conversion. Keep vertAlign for
+  // superscript/subscript equations and paragraph styles for screen headings.
+  const compacted = xml
+    .replace(/<w:rPr\b[^>]*>([\s\S]*?)<\/w:rPr>/g, (_, properties) => {
+      const alignment = (properties.match(/<w:vertAlign\b[^<>]*\/>/g) || []).join('');
+      return alignment ? `<w:rPr>${alignment}</w:rPr>` : '';
+    })
+    .replace(/<w:pPr\b[^>]*>([\s\S]*?)<\/w:pPr>/g, (_, properties) => {
+      const semantic = (properties.match(/<w:pStyle\b[^<>]*\/>/g) || []).join('') +
+        (properties.match(/<w:numPr\b[^>]*>[\s\S]*?<\/w:numPr>/g) || []).join('');
+      return semantic ? `<w:pPr>${semantic}</w:pPr>` : '';
+    })
+    .replace(presentationTags, '');
   archive.updateFile(document.entryName, Buffer.from(compacted));
   return archive.toBuffer();
 };
@@ -210,7 +224,7 @@ const parseV2ScreenScripts = async (file) => {
       stopped = true;
       return;
     }
-    const screenMatch = tag === 'h2' ? text.match(/^(S\d{1,2}-\d{1,2})\s*\|\s*(.+)$/i) : null;
+    const screenMatch = tag === 'h2' ? text.match(/^(S\d+-\d+)\s*\|\s*(.+)$/i) : null;
     if (screenMatch) {
       current = {
         schema_version: 2,
@@ -325,7 +339,7 @@ export const parseScreenScriptDocx = async (file) => {
   const candidate = marker >= 0 ? extracted.text.slice(marker) : extracted.text;
   const sectionEnd = candidate.search(/^4\.\s*Exit assessment/im);
   const body = sectionEnd >= 0 ? candidate.slice(0, sectionEnd) : candidate;
-  const headerPattern = /^(S\d{1,2}-\d{1,2})\s*\|\s*(.+)$/gim;
+  const headerPattern = /^(S\d+-\d+)\s*\|\s*(.+)$/gim;
   const matches = [...body.matchAll(headerPattern)];
   const scripts = [];
   for (let index = 0; index < matches.length; index += 1) {
