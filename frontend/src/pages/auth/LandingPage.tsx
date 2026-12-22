@@ -370,17 +370,17 @@ const appLinks: AppLink[] = [
         type: 'external',
     },
     {
-        href: 'https://spectropy.m.frappe.cloud/desk',
-        label: 'ERP',
-        description: 'Enterprise resource planning workspace for operations and administration.',
-        variant: 'slate',
-        type: 'external',
-    },
-    {
         href: 'https://spectropy-crm.pages.dev/',
         label: 'CRM',
         description: 'Customer relationship management workspace.',
         variant: 'teal',
+        type: 'external',
+    },
+    {
+        href: 'https://spectropy.m.frappe.cloud/desk',
+        label: 'ERP',
+        description: 'Enterprise resource planning workspace for operations and administration.',
+        variant: 'slate',
         type: 'external',
     },
 ];
