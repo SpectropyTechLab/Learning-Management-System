@@ -1,0 +1,44 @@
+[
+  {
+    "id": "session-1",
+    "title": "The Geometry of Solids",
+    "track": "Interactive",
+    "sequence": 1,
+    "file": "session-1.html"
+  },
+  {
+    "id": "session-2",
+    "title": "The Hidden Geometry of Combined Solids",
+    "track": "Interactive",
+    "sequence": 2,
+    "file": "session-2.html"
+  },
+  {
+    "id": "session-3",
+    "title": "Volume Conservation and Transformation",
+    "track": "Interactive",
+    "sequence": 3,
+    "file": "session-3.html"
+  },
+  {
+    "id": "session-4",
+    "title": "Frustum Geometry and Similarity",
+    "track": "Interactive",
+    "sequence": 4,
+    "file": "session-4.html"
+  },
+  {
+    "id": "session-5",
+    "title": "Real-World Mensuration Engineering",
+    "track": "Interactive",
+    "sequence": 5,
+    "file": "session-5.html"
+  },
+  {
+    "id": "session-6",
+    "title": "Competitive Problem-Solving Mastery",
+    "track": "Interactive",
+    "sequence": 6,
+    "file": "session-6.html"
+  }
+]
