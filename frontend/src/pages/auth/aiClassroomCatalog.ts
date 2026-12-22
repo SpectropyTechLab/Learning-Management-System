@@ -4,6 +4,8 @@ export type AiClassroomSubject = 'physics' | 'chemistry' | 'maths' | 'biology';
 export type AiClassroomChapter = {
   id: string;
   title: string;
+  folder?: string;
+  demoBasePath?: string;
   demo?: boolean;
   sessions?: AiClassroomSession[];
 };
@@ -18,6 +20,7 @@ export type AiClassroomSession = {
 
 import sessionCatalog from './aiClassroomSessions.json';
 import futureFoundationSessions from './futureFoundationSessions.json';
+import jeeMensurationSessions from './jeeMensurationSessions.json';
 import mathematicalToolsSessions from './mathematicalToolsSessions.json';
 import lawsOfMotionSessions from './lawsOfMotionSessions.json';
 
@@ -28,7 +31,7 @@ export const isFutureFoundationGrade = (value: string | undefined): value is `${
 
 export const futureFoundationSubjects: AiClassroomSubject[] = ['physics', 'chemistry', 'maths', 'biology'];
 
-const futureFoundationMathsChapters: Partial<Record<FutureFoundationGrade, { id: string; title: string }>> = {
+const futureFoundationMathsChapters: Partial<Record<FutureFoundationGrade, Pick<AiClassroomChapter, 'id' | 'title' | 'folder'>>> = {
   5: { id: 'addition-subtraction', title: 'Addition and Subtraction' },
   6: { id: 'knowing-our-numbers', title: 'Knowing Our Numbers' },
   7: { id: 'integers', title: 'Integers' },
@@ -77,7 +80,12 @@ export const aiClassroomCatalog: Record<AiClassroomExam, Partial<Record<AiClassr
       { id: 'laws-of-motion', title: 'Laws of Motion', sessions: lawsOfMotionSessions },
     ],
     chemistry: demoChapter('chemistry'),
-    maths: demoChapter('maths'),
+    maths: [{
+      id: 'mensuration',
+      title: 'Mensuration',
+      sessions: jeeMensurationSessions,
+      demoBasePath: '/ai-classroom/demos/jee/maths/mensuration',
+    }],
   },
   neet: {
     physics: [

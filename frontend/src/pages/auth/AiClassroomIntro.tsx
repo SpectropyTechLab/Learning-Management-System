@@ -3,7 +3,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
-const previewPath = '/ai-classroom/previews/laws-of-motion-soft-motion.html?landing-preview=1';
+const previewPath = '/ai-classroom/previews/laws-of-motion-soft-motion1.html?landing-preview=1';
 
 export default function AiClassroomIntro() {
   const reduceMotion = useReducedMotion();
