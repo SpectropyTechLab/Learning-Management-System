@@ -19,9 +19,11 @@ export default function AiClassroomSessionPage() {
     <div><h1 className="text-2xl font-extrabold">Session unavailable</h1><Link to="/ai-classroom" className="mt-4 inline-block text-blue-700 underline">Return to AI Classroom</Link></div>
   </main>;
 
-  const source = isFoundation
-    ? `/ai-classroom/demos/future-foundation/grade-${grade}/${subject}/${chapterId}/${session.file}`
-    : `/ai-classroom/demos/${exam}/${subject}/${chapterId}/${session.file}`;
+  const source = chapter.demoBasePath
+    ? `${chapter.demoBasePath}/${session.file}`
+    : isFoundation
+      ? `/ai-classroom/demos/future-foundation/grade-${grade}/${subject}/${chapter.folder ?? chapterId}/${session.file}`
+      : `/ai-classroom/demos/${exam}/${subject}/${chapterId}/${session.file}`;
   return <main className="flex h-dvh flex-col overflow-hidden bg-[#edf3fb] text-[#10264e]">
     <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-blue-100 bg-white px-3 py-2 sm:px-5">
       <Link to="/" aria-label="Spectropy home" className="mr-2 hidden sm:block"><img src={logo} alt="Spectropy" className="h-9 w-auto object-contain" /></Link>
