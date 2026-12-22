@@ -376,6 +376,13 @@ const appLinks: AppLink[] = [
         variant: 'slate',
         type: 'external',
     },
+    {
+        href: 'https://spectropy-crm.pages.dev/',
+        label: 'CRM',
+        description: 'Customer relationship management workspace.',
+        variant: 'teal',
+        type: 'external',
+    },
 ];
 
 const appCardClasses: Record<AppLink['variant'], string> = {
@@ -392,6 +399,23 @@ const LandingPage: React.FC = () => {
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const [activeModal, setActiveModal] = useState<string | null>(null);
     const [showLoginOptions, setShowLoginOptions] = useState(false);
+    const loginMenuRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (!showLoginOptions) return;
+        const closeOnOutsideClick = (event: PointerEvent) => {
+            if (!loginMenuRef.current?.contains(event.target as Node)) setShowLoginOptions(false);
+        };
+        const closeOnEscape = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setShowLoginOptions(false);
+        };
+        document.addEventListener('pointerdown', closeOnOutsideClick);
+        document.addEventListener('keydown', closeOnEscape);
+        return () => {
+            document.removeEventListener('pointerdown', closeOnOutsideClick);
+            document.removeEventListener('keydown', closeOnEscape);
+        };
+    }, [showLoginOptions]);
 
     useEffect(() => {
         const handleScroll = () => {
@@ -452,13 +476,13 @@ const LandingPage: React.FC = () => {
 
     const renderAppLink = (app: AppLink, compact = false) => {
         const className = compact
-            ? `block w-full rounded-xl border px-4 py-3 text-left font-semibold transition-all hover:-translate-y-0.5 hover:shadow-md ${appCardClasses[app.variant]}`
+            ? `block w-full rounded-xl border px-3 py-2 text-left font-semibold transition-all hover:-translate-y-0.5 hover:shadow-md ${appCardClasses[app.variant]}`
             : `block w-full rounded-2xl border p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-md ${appCardClasses[app.variant]}`;
 
         const content = (
             <>
                 <h3 className={`${compact ? 'text-sm' : 'text-base'} font-bold`}>{app.label}</h3>
-                <p className={`${compact ? 'mt-1 text-xs' : 'mt-2 text-xs'} text-slate-600`}>{app.description}</p>
+                <p className={`${compact ? 'mt-0.5 truncate text-[11px]' : 'mt-2 text-xs'} text-slate-600`}>{app.description}</p>
             </>
         );
 
@@ -467,7 +491,7 @@ const LandingPage: React.FC = () => {
                 <a
                     key={app.label}
                     href={app.href}
-                    target="_blank"
+                    target={app.label === 'CRM' ? '_self' : '_blank'}
                     rel="noreferrer"
                     onClick={closeMenus}
                     className={className}
@@ -638,9 +662,11 @@ const LandingPage: React.FC = () => {
                         </Link>
 
                         {/* USER REQUEST 7: Login with Web Apps Dropdown */}
-                        <div className="relative">
+                        <div className="relative" ref={loginMenuRef}>
                             <button
                                 onClick={() => setShowLoginOptions(!showLoginOptions)}
+                                aria-expanded={showLoginOptions}
+                                aria-haspopup="menu"
                                 className="flex items-center rounded-full bg-[#0b2b5d] px-5 py-2 text-sm font-bold text-white shadow-sm transition-all hover:bg-[#071b3b] hover:shadow-md"
                             >
                                 Login
@@ -648,12 +674,12 @@ const LandingPage: React.FC = () => {
                             </button>
 
                             {showLoginOptions && (
-                                <div className="animate-fade-in absolute right-0 top-full z-50 mt-3 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-blue-100 bg-white p-4 shadow-2xl">
-                                    <div className="mb-3 px-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                <div className="animate-fade-in absolute right-0 top-full z-50 mt-2 w-[min(16rem,calc(100vw-2rem))] rounded-2xl border border-blue-100 bg-white p-2.5 shadow-2xl">
+                                    <div className="mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-slate-500">
                                         Quick Access
                                     </div>
-                                    <div className="grid max-h-[60vh] gap-3 overflow-y-auto pr-1">
-                                        {appLinks.map((app) => renderAppLink(app))}
+                                    <div className="grid max-h-[60vh] gap-2 overflow-y-auto">
+                                        {appLinks.map((app) => renderAppLink(app, true))}
                                     </div>
                                 </div>
                             )}
