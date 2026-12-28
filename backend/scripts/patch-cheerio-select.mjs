@@ -23,7 +23,7 @@ for (const path of ['lib/index.js', 'lib/esm/index.js']) {
   if (path === 'lib/esm/index.js') {
     source = replace(source, 'import * as DomUtils from "domutils";',
       'import * as DomUtils from "domutils";\nimport { isTag } from "domhandler";');
-    source = replace(source, 'export { filters, pseudos, aliases } from "css-select";\n', '');
+    source = source.replace('export { filters, pseudos, aliases } from "css-select";', '');
   } else {
     source = replace(source, 'var DomUtils = __importStar(require("domutils"));',
       'var DomUtils = __importStar(require("domutils"));\nvar isTag = require("domhandler").isTag;');
