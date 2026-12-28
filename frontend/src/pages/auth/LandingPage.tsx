@@ -49,7 +49,6 @@ type AppLink = {
     href: string;
     label: string;
     description: string;
-    variant: 'blue' | 'indigo' | 'teal' | 'emerald' | 'slate';
     type: 'internal' | 'external';
 };
 
@@ -359,39 +358,35 @@ const appLinks: AppLink[] = [
         href: '/login',
         label: 'Spectropy OS',
         description: 'Central operating system for Spectropy products and intelligence workflows.',
-        variant: 'blue',
         type: 'internal',
     },
     {
         href: 'https://ra-portal-frontend.vercel.app/login',
         label: 'RA Portal',
         description: 'Results and analysis portal for institution-level visibility.',
-        variant: 'indigo',
+        type: 'external',
+    },
+    {
+        href: 'https://spectropy-academy.spectropy.workers.dev/',
+        label: 'SPECTROPY ACADEMY',
+        description: 'Access the Spectropy Academy learning portal.',
         type: 'external',
     },
     {
         href: 'https://spectropy-crm.pages.dev/',
         label: 'CRM',
         description: 'Customer relationship management workspace.',
-        variant: 'teal',
         type: 'external',
     },
     {
         href: 'https://spectropy.m.frappe.cloud/desk',
         label: 'ERP',
         description: 'Enterprise resource planning workspace for operations and administration.',
-        variant: 'slate',
         type: 'external',
     },
 ];
 
-const appCardClasses: Record<AppLink['variant'], string> = {
-    blue: 'bg-blue-50 border-blue-100 text-blue-800',
-    indigo: 'bg-indigo-50 border-indigo-100 text-indigo-800',
-    teal: 'bg-teal-50 border-teal-100 text-teal-800',
-    emerald: 'bg-emerald-50 border-emerald-100 text-emerald-800',
-    slate: 'bg-slate-100 border-slate-200 text-slate-800',
-};
+const appCardClass = 'bg-[#edf3fb] border-[#b9cce8] text-[#0b2b5d] hover:bg-[#d7e6fb] hover:border-[#8aaddb]';
 
 const LandingPage: React.FC = () => {
     const navigate = useNavigate();
@@ -476,8 +471,8 @@ const LandingPage: React.FC = () => {
 
     const renderAppLink = (app: AppLink, compact = false) => {
         const className = compact
-            ? `block w-full rounded-xl border px-3 py-2 text-left font-semibold transition-all hover:-translate-y-0.5 hover:shadow-md ${appCardClasses[app.variant]}`
-            : `block w-full rounded-2xl border p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-md ${appCardClasses[app.variant]}`;
+            ? `block w-full rounded-xl border px-3 py-2 text-left font-semibold transition-all hover:-translate-y-0.5 hover:shadow-md ${appCardClass}`
+            : `block w-full rounded-2xl border p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-md ${appCardClass}`;
 
         const content = (
             <>
